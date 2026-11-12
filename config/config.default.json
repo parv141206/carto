@@ -1,0 +1,33 @@
+{
+  "geometry": {
+    "frameThickness": 40,
+    "gridColumns": 16,
+    "gridRows": 9,
+    "microGridSubdivisions": 4,
+    "showGridLines": true,
+    "gridLineOpacity": 0.18
+  },
+  "theming": {
+    "activeTheme": "nautical",
+    "darkMode": false,
+    "textureRoughness": 0.45,
+    "vignetteEnabled": true,
+    "fontDisplay": "EB Garamond",
+    "fontMono": "JetBrains Mono",
+    "cursorTheme": "default",
+    "cursorSize": 24
+  },
+  "hardware": {
+    "refreshRateNormal": 120,
+    "refreshRatePowerSave": 60,
+    "activePowerProfile": "balanced"
+  },
+  "dock": {
+    "pinnedApps": [
+      { "name": "Terminal", "icon": "utilities-terminal", "exec": "ghostty || foot || kitty || alacritty" },
+      { "name": "Browser", "icon": "web-browser", "exec": "firefox || google-chrome || chromium" },
+      { "name": "Editor", "icon": "text-editor", "exec": "code || nvim" },
+      { "name": "Files", "icon": "system-file-manager", "exec": "nautilus || thunar || dolphin" }
+    ]
+  }
+}

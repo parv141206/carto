@@ -1,0 +1,37 @@
+{
+  "id": "draftsman",
+  "name": "Patent Draftsman",
+  "description": "19th-Century Technical Drawing Linen & Mechanical Bronze",
+  "light": {
+    "paperBase": "#EFE8DC",
+    "paperSecondary": "#E1D7C6",
+    "frameBase": "#D8CDBA",
+    "frameBorder": "#36271A",
+    "inkPrimary": "#291D13",
+    "inkSecondary": "#574433",
+    "inkMuted": "#826D59",
+    "gridLines": "#574433",
+    "gridLineOpacity": 0.22,
+    "accentBrass": "#B27D2C",
+    "accentSecondary": "#4B443B",
+    "accentAlert": "#943030",
+    "accentSuccess": "#3E6645",
+    "selectionBg": "#C8BBA7"
+  },
+  "dark": {
+    "paperBase": "#171411",
+    "paperSecondary": "#211D19",
+    "frameBase": "#1E1A16",
+    "frameBorder": "#695847",
+    "inkPrimary": "#E2D6C5",
+    "inkSecondary": "#A49480",
+    "inkMuted": "#736453",
+    "gridLines": "#E2D6C5",
+    "gridLineOpacity": 0.17,
+    "accentBrass": "#C69038",
+    "accentSecondary": "#6D6357",
+    "accentAlert": "#A83C3C",
+    "accentSuccess": "#4F7D57",
+    "selectionBg": "#2E2721"
+  }
+}

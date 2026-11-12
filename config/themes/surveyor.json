@@ -1,0 +1,37 @@
+{
+  "id": "surveyor",
+  "name": "Topographic Surveyor",
+  "description": "Field Cartography & Contour Elevation Vellum",
+  "light": {
+    "paperBase": "#EAE6D8",
+    "paperSecondary": "#DCD6C4",
+    "frameBase": "#D4CDBC",
+    "frameBorder": "#3A3326",
+    "inkPrimary": "#2C261B",
+    "inkSecondary": "#4C4435",
+    "inkMuted": "#776D5B",
+    "gridLines": "#4C4435",
+    "gridLineOpacity": 0.22,
+    "accentBrass": "#B48226",
+    "accentSecondary": "#3A553D",
+    "accentAlert": "#943434",
+    "accentSuccess": "#365E3C",
+    "selectionBg": "#C8BFAB"
+  },
+  "dark": {
+    "paperBase": "#141714",
+    "paperSecondary": "#1C201C",
+    "frameBase": "#191D19",
+    "frameBorder": "#5B6858",
+    "inkPrimary": "#D2D8CB",
+    "inkSecondary": "#94A18E",
+    "inkMuted": "#667361",
+    "gridLines": "#D2D8CB",
+    "gridLineOpacity": 0.18,
+    "accentBrass": "#C6983A",
+    "accentSecondary": "#4E6E52",
+    "accentAlert": "#A84242",
+    "accentSuccess": "#4A8253",
+    "selectionBg": "#272E27"
+  }
+}

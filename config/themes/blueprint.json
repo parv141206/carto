@@ -1,0 +1,37 @@
+{
+  "id": "blueprint",
+  "name": "Architectural Cyanotype Blueprint",
+  "description": "Authentic Prussian Blue Cyanotype Drafting Linen",
+  "light": {
+    "paperBase": "#E8EEF3",
+    "paperSecondary": "#DBE5EC",
+    "frameBase": "#D1DEE6",
+    "frameBorder": "#1B324B",
+    "inkPrimary": "#13273D",
+    "inkSecondary": "#2C4A6B",
+    "inkMuted": "#5A7799",
+    "gridLines": "#2C4A6B",
+    "gridLineOpacity": 0.24,
+    "accentBrass": "#B07026",
+    "accentSecondary": "#20496E",
+    "accentAlert": "#9E3838",
+    "accentSuccess": "#2E6B56",
+    "selectionBg": "#BDD1E0"
+  },
+  "dark": {
+    "paperBase": "#0D1E30",
+    "paperSecondary": "#13283E",
+    "frameBase": "#112236",
+    "frameBorder": "#4B6D90",
+    "inkPrimary": "#DEE8F1",
+    "inkSecondary": "#8FAFCF",
+    "inkMuted": "#5B7B9E",
+    "gridLines": "#8FAFCF",
+    "gridLineOpacity": 0.20,
+    "accentBrass": "#C88E38",
+    "accentSecondary": "#628CB5",
+    "accentAlert": "#B04848",
+    "accentSuccess": "#3E8A72",
+    "selectionBg": "#1C3652"
+  }
+}

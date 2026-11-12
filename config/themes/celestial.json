@@ -1,0 +1,37 @@
+{
+  "id": "celestial",
+  "name": "Celestial Star Atlas",
+  "description": "Astronomical Chart Vellum & Gilded Midnight Rulings",
+  "light": {
+    "paperBase": "#EDE7DE",
+    "paperSecondary": "#E0D7CB",
+    "frameBase": "#D8CFC2",
+    "frameBorder": "#232A36",
+    "inkPrimary": "#1C2330",
+    "inkSecondary": "#3B485E",
+    "inkMuted": "#687791",
+    "gridLines": "#3B485E",
+    "gridLineOpacity": 0.22,
+    "accentBrass": "#B8882E",
+    "accentSecondary": "#2A3E59",
+    "accentAlert": "#963838",
+    "accentSuccess": "#2E6458",
+    "selectionBg": "#CBC1B2"
+  },
+  "dark": {
+    "paperBase": "#0D1118",
+    "paperSecondary": "#141B24",
+    "frameBase": "#111720",
+    "frameBorder": "#4B5973",
+    "inkPrimary": "#DCE2EE",
+    "inkSecondary": "#8D9CB6",
+    "inkMuted": "#5A6982",
+    "gridLines": "#8D9CB6",
+    "gridLineOpacity": 0.18,
+    "accentBrass": "#DEAA3A",
+    "accentSecondary": "#52688A",
+    "accentAlert": "#B04545",
+    "accentSuccess": "#3B7D6E",
+    "selectionBg": "#1C2432"
+  }
+}

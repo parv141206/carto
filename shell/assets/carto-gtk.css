@@ -1,0 +1,57 @@
+/* Carto Antique Nautical Theme for GTK 3 & GTK 4 */
+@define-color window_bg_color #F5EEDB;
+@define-color window_fg_color #261C14;
+@define-color view_bg_color #F5EEDB;
+@define-color view_fg_color #261C14;
+@define-color headerbar_bg_color #E4D6B0;
+@define-color headerbar_fg_color #261C14;
+@define-color card_bg_color #EADFBE;
+@define-color card_fg_color #261C14;
+@define-color popover_bg_color #EADFBE;
+@define-color popover_fg_color #261C14;
+@define-color accent_color #C59235;
+@define-color accent_bg_color #C59235;
+@define-color accent_fg_color #261C14;
+@define-color destructive_color #9E2A2B;
+@define-color destructive_bg_color #9E2A2B;
+@define-color destructive_fg_color #F5EEDB;
+@define-color borders #3C2E21;
+
+* {
+    border-radius: 0px !important;
+    font-family: "Cinzel", "Indie Flower", serif, sans-serif;
+}
+
+window, .background {
+    background-color: @window_bg_color;
+    color: @window_fg_color;
+}
+
+headerbar {
+    background-color: @headerbar_bg_color;
+    color: @headerbar_fg_color;
+    border-bottom: 1px solid @borders;
+}
+
+button {
+    background-color: @card_bg_color;
+    color: @window_fg_color;
+    border: 1px solid @borders;
+    border-radius: 0px;
+}
+
+button:hover {
+    background-color: #DCCBA2;
+}
+
+button:checked, button:active {
+    background-color: @accent_color;
+    color: #261C14;
+}
+
+entry {
+    background-color: @window_bg_color;
+    color: @window_fg_color;
+    border: 1px solid @borders;
+    border-radius: 0px;
+}

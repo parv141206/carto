@@ -1,0 +1,37 @@
+{
+  "id": "grimoire",
+  "name": "Alchemist Grimoire",
+  "description": "Medieval Scorched Calfskin Folio with Gold Leaf",
+  "light": {
+    "paperBase": "#F2EBE0",
+    "paperSecondary": "#E4D9C9",
+    "frameBase": "#DDD0BE",
+    "frameBorder": "#36271D",
+    "inkPrimary": "#2A1F18",
+    "inkSecondary": "#5E4636",
+    "inkMuted": "#8A6E59",
+    "gridLines": "#5E4636",
+    "gridLineOpacity": 0.22,
+    "accentBrass": "#B88424",
+    "accentSecondary": "#523B56",
+    "accentAlert": "#8A2323",
+    "accentSuccess": "#355E38",
+    "selectionBg": "#D4C2AB"
+  },
+  "dark": {
+    "paperBase": "#161311",
+    "paperSecondary": "#201B18",
+    "frameBase": "#1D1815",
+    "frameBorder": "#685344",
+    "inkPrimary": "#DCD0BD",
+    "inkSecondary": "#A4927E",
+    "inkMuted": "#736454",
+    "gridLines": "#DCD0BD",
+    "gridLineOpacity": 0.16,
+    "accentBrass": "#CC9F36",
+    "accentSecondary": "#7E5C77",
+    "accentAlert": "#A83636",
+    "accentSuccess": "#4A7A50",
+    "selectionBg": "#302621"
+  }
+}

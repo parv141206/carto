@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Logs & temp
+*.log
+*.tmp
+*~
+.cache/
+
+# Local vendored binary build
+tools/usr/
