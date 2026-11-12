@@ -1,6 +1,6 @@
-pragma Singleton
 import QtQuick
 import Quickshell
+pragma Singleton
 
 QtObject {
     id: themeRoot
@@ -12,12 +12,10 @@ QtObject {
     property int gridColumns: 16
     property int gridRows: 9
     property int microSubdivisions: 4
-
     readonly property real innerWidth: Math.max(100, screenWidth - (2 * frameThickness))
     readonly property real innerHeight: Math.max(100, screenHeight - (2 * frameThickness))
     readonly property real cellWidth: innerWidth / gridColumns
     readonly property real cellHeight: innerHeight / gridRows
-
     // Theming state
     property string activeThemeId: "deep_ocean"
     property bool darkMode: true
@@ -27,11 +25,9 @@ QtObject {
     property string wallpaperPath: ""
     property real wallpaperOpacity: 0.75
     property bool showWorldMap: true
-
     // Matugen dynamic theming state
     property bool matugenEnabled: false
     property string matugenMode: "scheme-tonal-spot" // scheme-tonal-spot, scheme-vibrant, scheme-neutral, scheme-content, scheme-expressive
-
     // System Live Shared State (Fed by carto-system-monitor)
     property string systemSsid: "HiFi"
     property string systemBt: "No Device"
@@ -51,15 +47,22 @@ QtObject {
     property string systemLocalIp: "192.168.31.91"
     property string systemRefreshRate: "120Hz"
     property string systemKernel: "7.1.6-arch"
-
     // Font Loaders for exact Google Fonts requested
-    property FontLoader fontLoaderBlackletter: FontLoader {
+    property FontLoader fontLoaderBlackletter
+
+    fontLoaderBlackletter: FontLoader {
         source: "assets/fonts/UnifrakturMaguntia.ttf"
     }
-    property FontLoader fontLoaderTitle: FontLoader {
+
+    property FontLoader fontLoaderTitle
+
+    fontLoaderTitle: FontLoader {
         source: "assets/fonts/Cinzel.ttf"
     }
-    property FontLoader fontLoaderHandwritten: FontLoader {
+
+    property FontLoader fontLoaderHandwritten
+
+    fontLoaderHandwritten: FontLoader {
         source: "assets/fonts/IndieFlower.ttf"
     }
 
@@ -69,12 +72,8 @@ QtObject {
     readonly property string fontHandwritten: fontLoaderHandwritten.name !== "" ? fontLoaderHandwritten.name : "Indie Flower"
     readonly property string fontMono: "FiraCode Nerd Font Mono"
     readonly property string fontDisplay: fontTitle
-
     // Paper Textures
-    readonly property string texturePath: darkMode
-        ? Qt.resolvedUrl("assets/textures/parchment_dark.png")
-        : Qt.resolvedUrl("assets/textures/parchment_light.png")
-
+    readonly property string texturePath: darkMode ? Qt.resolvedUrl("assets/textures/parchment_dark.png") : Qt.resolvedUrl("assets/textures/parchment_light.png")
     // Colors - Active Palette
     property color paperBase: darkMode ? "#191613" : "#F5EEDB"
     property color paperSecondary: darkMode ? "#231F1A" : "#EADFBE"
@@ -89,16 +88,14 @@ QtObject {
     property color accentAlert: darkMode ? "#C44546" : "#9E2A2B"
     property color accentSuccess: darkMode ? "#5C9963" : "#3D6E42"
     property color selectionBg: darkMode ? "#362F27" : "#DCCBA2"
-
     // Active Drawer State ("" or "wifi", "bluetooth", "media", "utilities", "notifications", "power", "launcher", "settings", "powerprofile", "theme")
     property string activeDrawer: ""
 
     function toggleDrawer(name) {
-        if (activeDrawer === name) {
+        if (activeDrawer === name)
             activeDrawer = "";
-        } else {
+        else
             activeDrawer = name;
-        }
     }
 
     function closeDrawers() {
@@ -115,7 +112,10 @@ QtObject {
         applyPalette();
     }
 
-    Component.onCompleted: applyPalette()
+    function syncWorkspaceGap() {
+        var gap = -Math.round(frameThickness * 2);
+        Quickshell.execDetached(["hyprctl", "keyword", "general:gaps_workspaces", "" + gap]);
+    }
 
     function runMatugen() {
         var wall = wallpaperPath !== "" ? wallpaperPath : "/home/parv/Pictures/Wallpapers";
@@ -125,6 +125,16 @@ QtObject {
     }
 
     function applyPalette() {
+        // ================= 2. AUTHENTIC ARCHITECTURAL BLUEPRINT (CYANOTYPE LINEN — NO NEON) =================
+        // ================= 3. ALCHEMIST GRIMOIRE (MEDIEVAL ILLUMINATED MANUSCRIPT — NO NEON) =================
+        // ================= 4. TOPOGRAPHIC SURVEYOR (FIELD CARTOGRAPHY & ELEVATION CONTOURS) =================
+        // ================= 5. CELESTIAL STAR ATLAS (ASTRONOMICAL NIGHT CARTOGRAPHY) =================
+        // ================= 6. PATENT DRAFTSMAN (19TH-CENTURY MECHANICAL SCHEMATICS) =================
+        // ================= 7. DEEP OCEAN (ABYSSAL HYDROTHERMAL NAUTICAL) =================
+        // ================= 8. ROSÉ PINE & ROSÉ PINE DAWN =================
+        // ================= 9. TOKYO NIGHT (NIGHT DRAFTING & STORM BLUEPRINT) =================
+        // ================= 10. NORDIC HYDROGRAPHIC (ARCTIC SEA CHART) =================
+
         // ================= 1. ANTIQUE NAUTICAL (MARITIME CARTOGRAPHY) =================
         if (activeThemeId === "nautical") {
             if (!darkMode) {
@@ -158,7 +168,6 @@ QtObject {
                 accentSuccess = "#5C9963";
                 selectionBg = "#362F27";
             }
-        // ================= 2. AUTHENTIC ARCHITECTURAL BLUEPRINT (CYANOTYPE LINEN — NO NEON) =================
         } else if (activeThemeId === "blueprint") {
             if (!darkMode) {
                 // Light: Sun-bleached cyanotype drafting paper & Prussian blue ruling ink
@@ -186,14 +195,13 @@ QtObject {
                 inkSecondary = "#8FAFCF";
                 inkMuted = "#5B7B9E";
                 gridLines = "#8FAFCF";
-                gridLineOpacity = 0.20;
+                gridLineOpacity = 0.2;
                 accentBrass = "#C88E38";
                 accentSecondary = "#628CB5";
                 accentAlert = "#B04848";
                 accentSuccess = "#3E8A72";
                 selectionBg = "#1C3652";
             }
-        // ================= 3. ALCHEMIST GRIMOIRE (MEDIEVAL ILLUMINATED MANUSCRIPT — NO NEON) =================
         } else if (activeThemeId === "grimoire") {
             if (!darkMode) {
                 // Light: Aged illuminated calfskin folio & soot ink with cinnabar marks
@@ -228,7 +236,6 @@ QtObject {
                 accentSuccess = "#4A7A50";
                 selectionBg = "#302621";
             }
-        // ================= 4. TOPOGRAPHIC SURVEYOR (FIELD CARTOGRAPHY & ELEVATION CONTOURS) =================
         } else if (activeThemeId === "surveyor") {
             if (!darkMode) {
                 // Light: Field-book vellum & contour elevation sepia with surveyor pine
@@ -263,7 +270,6 @@ QtObject {
                 accentSuccess = "#4A8253";
                 selectionBg = "#272E27";
             }
-        // ================= 5. CELESTIAL STAR ATLAS (ASTRONOMICAL NIGHT CARTOGRAPHY) =================
         } else if (activeThemeId === "celestial") {
             if (!darkMode) {
                 // Light: Celestial chart parchment & star catalog iron gall ink
@@ -298,7 +304,6 @@ QtObject {
                 accentSuccess = "#3B7D6E";
                 selectionBg = "#1C2432";
             }
-        // ================= 6. PATENT DRAFTSMAN (19TH-CENTURY MECHANICAL SCHEMATICS) =================
         } else if (activeThemeId === "draftsman") {
             if (!darkMode) {
                 // Light: Warm technical linen & raw umber mechanical drafting rulings
@@ -333,7 +338,6 @@ QtObject {
                 accentSuccess = "#4F7D57";
                 selectionBg = "#2E2721";
             }
-        // ================= 7. DEEP OCEAN (ABYSSAL HYDROTHERMAL NAUTICAL) =================
         } else if (activeThemeId === "deep_ocean") {
             if (!darkMode) {
                 // Light: Oceanic nautical chart paper, pelagic navy ink, navigational brass
@@ -361,14 +365,13 @@ QtObject {
                 inkSecondary = "#7DD3FC";
                 inkMuted = "#387193";
                 gridLines = "#00F5D4";
-                gridLineOpacity = 0.20;
+                gridLineOpacity = 0.2;
                 accentBrass = "#FFB703";
                 accentSecondary = "#00F5D4";
                 accentAlert = "#E63946";
                 accentSuccess = "#10B981";
                 selectionBg = "#13304A";
             }
-        // ================= 8. ROSÉ PINE & ROSÉ PINE DAWN =================
         } else if (activeThemeId === "rose_pine") {
             if (!darkMode) {
                 // Light: Rosé Pine Dawn
@@ -403,7 +406,6 @@ QtObject {
                 accentSuccess = "#31748f";
                 selectionBg = "#2a283e";
             }
-        // ================= 9. TOKYO NIGHT (NIGHT DRAFTING & STORM BLUEPRINT) =================
         } else if (activeThemeId === "tokyo_night") {
             if (!darkMode) {
                 // Light: Day drafting sheet & sumi ink
@@ -431,14 +433,13 @@ QtObject {
                 inkSecondary = "#9aa5ce";
                 inkMuted = "#565f89";
                 gridLines = "#7aa2f7";
-                gridLineOpacity = 0.20;
+                gridLineOpacity = 0.2;
                 accentBrass = "#e0af68";
                 accentSecondary = "#bb9af7";
                 accentAlert = "#f7768e";
                 accentSuccess = "#9ece6a";
                 selectionBg = "#283457";
             }
-        // ================= 10. NORDIC HYDROGRAPHIC (ARCTIC SEA CHART) =================
         } else if (activeThemeId === "nordic_chart") {
             if (!darkMode) {
                 // Light: Snow Storm & Polar Night
@@ -475,5 +476,11 @@ QtObject {
             }
         }
         Quickshell.execDetached(["/home/parv/.local/bin/carto-set-mode", darkMode ? "dark" : "light"]);
+    }
+
+    onFrameThicknessChanged: syncWorkspaceGap()
+    Component.onCompleted: {
+        applyPalette();
+        syncWorkspaceGap();
     }
 }
