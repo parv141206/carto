@@ -3,6 +3,16 @@ import Quickshell
 pragma Singleton
 
 QtObject {
+    // ================= 2. AUTHENTIC ARCHITECTURAL BLUEPRINT (CYANOTYPE LINEN — NO NEON) =================
+    // ================= 3. ALCHEMIST GRIMOIRE (MEDIEVAL ILLUMINATED MANUSCRIPT — NO NEON) =================
+    // ================= 4. TOPOGRAPHIC SURVEYOR (FIELD CARTOGRAPHY & ELEVATION CONTOURS) =================
+    // ================= 5. CELESTIAL STAR ATLAS (ASTRONOMICAL NIGHT CARTOGRAPHY) =================
+    // ================= 6. PATENT DRAFTSMAN (19TH-CENTURY MECHANICAL SCHEMATICS) =================
+    // ================= 7. DEEP OCEAN (ABYSSAL HYDROTHERMAL NAUTICAL) =================
+    // ================= 8. ROSÉ PINE & ROSÉ PINE DAWN =================
+    // ================= 9. TOKYO NIGHT (NIGHT DRAFTING & STORM BLUEPRINT) =================
+    // ================= 10. NORDIC HYDROGRAPHIC (ARCTIC SEA CHART) =================
+
     id: themeRoot
 
     // Screen and Geometry properties
@@ -49,23 +59,8 @@ QtObject {
     property string systemKernel: "7.1.6-arch"
     // Font Loaders for exact Google Fonts requested
     property FontLoader fontLoaderBlackletter
-
-    fontLoaderBlackletter: FontLoader {
-        source: "assets/fonts/UnifrakturMaguntia.ttf"
-    }
-
     property FontLoader fontLoaderTitle
-
-    fontLoaderTitle: FontLoader {
-        source: "assets/fonts/Cinzel.ttf"
-    }
-
     property FontLoader fontLoaderHandwritten
-
-    fontLoaderHandwritten: FontLoader {
-        source: "assets/fonts/IndieFlower.ttf"
-    }
-
     // Typography:
     readonly property string fontBlackletter: fontLoaderBlackletter.name !== "" ? fontLoaderBlackletter.name : "UnifrakturMaguntia"
     readonly property string fontTitle: fontLoaderTitle.name !== "" ? fontLoaderTitle.name : "Cinzel"
@@ -90,6 +85,8 @@ QtObject {
     property color selectionBg: darkMode ? "#362F27" : "#DCCBA2"
     // Active Drawer State ("" or "wifi", "bluetooth", "media", "utilities", "notifications", "power", "launcher", "settings", "powerprofile", "theme")
     property string activeDrawer: ""
+    // Configuration persistence state
+    property bool configLoaded: false
 
     function toggleDrawer(name) {
         if (activeDrawer === name)
@@ -117,6 +114,93 @@ QtObject {
         Quickshell.execDetached(["hyprctl", "keyword", "general:gaps_workspaces", "" + gap]);
     }
 
+    function queueSaveConfig() {
+        if (!configLoaded)
+            return ;
+
+        saveConfigTimer.restart();
+    }
+
+    function loadConfig() {
+        var xhr = new XMLHttpRequest();
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE) {
+                if (xhr.status === 200 || xhr.responseText.length > 0) {
+                    try {
+                        var cfg = JSON.parse(xhr.responseText);
+                        applyConfig(cfg);
+                        return ;
+                    } catch (e) {
+                        console.warn("[Theme] Error parsing config.json:", e);
+                    }
+                }
+                configLoaded = true;
+                applyPalette();
+                syncWorkspaceGap();
+            }
+        };
+        xhr.open("GET", "file:///home/parv/.config/carto/config.json");
+        xhr.send();
+    }
+
+    function applyConfig(cfg) {
+        if (!cfg) {
+            configLoaded = true;
+            applyPalette();
+            syncWorkspaceGap();
+            return ;
+        }
+        var geom = cfg.geometry || {
+        };
+        var thm = cfg.theming || {
+        };
+        if (geom.frameThickness !== undefined)
+            frameThickness = geom.frameThickness;
+
+        if (geom.gridColumns !== undefined)
+            gridColumns = geom.gridColumns;
+
+        if (geom.gridRows !== undefined)
+            gridRows = geom.gridRows;
+
+        if (geom.microGridSubdivisions !== undefined)
+            microSubdivisions = geom.microGridSubdivisions;
+
+        if (geom.showGridLines !== undefined)
+            showGridLines = geom.showGridLines;
+
+        if (geom.gridLineOpacity !== undefined)
+            gridLineOpacity = geom.gridLineOpacity;
+
+        if (thm.activeTheme !== undefined)
+            activeThemeId = thm.activeTheme;
+
+        if (thm.darkMode !== undefined)
+            darkMode = thm.darkMode;
+
+        if (thm.textureRoughness !== undefined)
+            textureRoughness = thm.textureRoughness;
+
+        if (thm.wallpaperPath !== undefined)
+            wallpaperPath = thm.wallpaperPath;
+
+        if (thm.wallpaperOpacity !== undefined)
+            wallpaperOpacity = thm.wallpaperOpacity;
+
+        if (thm.showWorldMap !== undefined)
+            showWorldMap = thm.showWorldMap;
+
+        if (thm.matugenEnabled !== undefined)
+            matugenEnabled = thm.matugenEnabled;
+
+        if (thm.matugenMode !== undefined)
+            matugenMode = thm.matugenMode;
+
+        applyPalette();
+        syncWorkspaceGap();
+        configLoaded = true;
+    }
+
     function runMatugen() {
         var wall = wallpaperPath !== "" ? wallpaperPath : "/home/parv/Pictures/Wallpapers";
         var cmd = "/usr/bin/matugen image \"" + wall + "\" -m " + matugenMode + " --json hex";
@@ -125,16 +209,6 @@ QtObject {
     }
 
     function applyPalette() {
-        // ================= 2. AUTHENTIC ARCHITECTURAL BLUEPRINT (CYANOTYPE LINEN — NO NEON) =================
-        // ================= 3. ALCHEMIST GRIMOIRE (MEDIEVAL ILLUMINATED MANUSCRIPT — NO NEON) =================
-        // ================= 4. TOPOGRAPHIC SURVEYOR (FIELD CARTOGRAPHY & ELEVATION CONTOURS) =================
-        // ================= 5. CELESTIAL STAR ATLAS (ASTRONOMICAL NIGHT CARTOGRAPHY) =================
-        // ================= 6. PATENT DRAFTSMAN (19TH-CENTURY MECHANICAL SCHEMATICS) =================
-        // ================= 7. DEEP OCEAN (ABYSSAL HYDROTHERMAL NAUTICAL) =================
-        // ================= 8. ROSÉ PINE & ROSÉ PINE DAWN =================
-        // ================= 9. TOKYO NIGHT (NIGHT DRAFTING & STORM BLUEPRINT) =================
-        // ================= 10. NORDIC HYDROGRAPHIC (ARCTIC SEA CHART) =================
-
         // ================= 1. ANTIQUE NAUTICAL (MARITIME CARTOGRAPHY) =================
         if (activeThemeId === "nautical") {
             if (!darkMode) {
@@ -146,7 +220,6 @@ QtObject {
                 inkSecondary = "#5C4D3C";
                 inkMuted = "#8A7966";
                 gridLines = "#5C4D3C";
-                gridLineOpacity = 0.22;
                 accentBrass = "#C59235";
                 accentSecondary = "#2A4B63";
                 accentAlert = "#9E2A2B";
@@ -161,7 +234,6 @@ QtObject {
                 inkSecondary = "#A99C88";
                 inkMuted = "#756A59";
                 gridLines = "#E2D7C3";
-                gridLineOpacity = 0.18;
                 accentBrass = "#D8A243";
                 accentSecondary = "#44708E";
                 accentAlert = "#C44546";
@@ -179,7 +251,6 @@ QtObject {
                 inkSecondary = "#2C4A6B";
                 inkMuted = "#5A7799";
                 gridLines = "#2C4A6B";
-                gridLineOpacity = 0.24;
                 accentBrass = "#B07026";
                 accentSecondary = "#20496E";
                 accentAlert = "#9E3838";
@@ -195,7 +266,6 @@ QtObject {
                 inkSecondary = "#8FAFCF";
                 inkMuted = "#5B7B9E";
                 gridLines = "#8FAFCF";
-                gridLineOpacity = 0.2;
                 accentBrass = "#C88E38";
                 accentSecondary = "#628CB5";
                 accentAlert = "#B04848";
@@ -213,7 +283,6 @@ QtObject {
                 inkSecondary = "#5E4636";
                 inkMuted = "#8A6E59";
                 gridLines = "#5E4636";
-                gridLineOpacity = 0.22;
                 accentBrass = "#B88424";
                 accentSecondary = "#523B56";
                 accentAlert = "#8A2323";
@@ -229,7 +298,6 @@ QtObject {
                 inkSecondary = "#A4927E";
                 inkMuted = "#736454";
                 gridLines = "#DCD0BD";
-                gridLineOpacity = 0.16;
                 accentBrass = "#CC9F36";
                 accentSecondary = "#7E5C77";
                 accentAlert = "#A83636";
@@ -247,7 +315,6 @@ QtObject {
                 inkSecondary = "#4C4435";
                 inkMuted = "#776D5B";
                 gridLines = "#4C4435";
-                gridLineOpacity = 0.22;
                 accentBrass = "#B48226";
                 accentSecondary = "#3A553D";
                 accentAlert = "#943434";
@@ -263,7 +330,6 @@ QtObject {
                 inkSecondary = "#94A18E";
                 inkMuted = "#667361";
                 gridLines = "#D2D8CB";
-                gridLineOpacity = 0.18;
                 accentBrass = "#C6983A";
                 accentSecondary = "#4E6E52";
                 accentAlert = "#A84242";
@@ -281,7 +347,6 @@ QtObject {
                 inkSecondary = "#3B485E";
                 inkMuted = "#687791";
                 gridLines = "#3B485E";
-                gridLineOpacity = 0.22;
                 accentBrass = "#B8882E";
                 accentSecondary = "#2A3E59";
                 accentAlert = "#963838";
@@ -297,7 +362,6 @@ QtObject {
                 inkSecondary = "#8D9CB6";
                 inkMuted = "#5A6982";
                 gridLines = "#8D9CB6";
-                gridLineOpacity = 0.18;
                 accentBrass = "#DEAA3A";
                 accentSecondary = "#52688A";
                 accentAlert = "#B04545";
@@ -315,7 +379,6 @@ QtObject {
                 inkSecondary = "#574433";
                 inkMuted = "#826D59";
                 gridLines = "#574433";
-                gridLineOpacity = 0.22;
                 accentBrass = "#B27D2C";
                 accentSecondary = "#4B443B";
                 accentAlert = "#943030";
@@ -331,7 +394,6 @@ QtObject {
                 inkSecondary = "#A49480";
                 inkMuted = "#736453";
                 gridLines = "#E2D6C5";
-                gridLineOpacity = 0.17;
                 accentBrass = "#C69038";
                 accentSecondary = "#6D6357";
                 accentAlert = "#A83C3C";
@@ -349,7 +411,6 @@ QtObject {
                 inkSecondary = "#1E4C7A";
                 inkMuted = "#4D79A2";
                 gridLines = "#0F4C5C";
-                gridLineOpacity = 0.22;
                 accentBrass = "#C68A1B";
                 accentSecondary = "#0284C7";
                 accentAlert = "#B91C1C";
@@ -365,7 +426,6 @@ QtObject {
                 inkSecondary = "#7DD3FC";
                 inkMuted = "#387193";
                 gridLines = "#00F5D4";
-                gridLineOpacity = 0.2;
                 accentBrass = "#FFB703";
                 accentSecondary = "#00F5D4";
                 accentAlert = "#E63946";
@@ -383,7 +443,6 @@ QtObject {
                 inkSecondary = "#797593";
                 inkMuted = "#9893a5";
                 gridLines = "#56949f";
-                gridLineOpacity = 0.22;
                 accentBrass = "#ea9d34";
                 accentSecondary = "#d7827e";
                 accentAlert = "#b4637a";
@@ -399,7 +458,6 @@ QtObject {
                 inkSecondary = "#908caa";
                 inkMuted = "#6e6a86";
                 gridLines = "#9ccfd8";
-                gridLineOpacity = 0.22;
                 accentBrass = "#f6c177";
                 accentSecondary = "#ebbcba";
                 accentAlert = "#eb6f92";
@@ -417,7 +475,6 @@ QtObject {
                 inkSecondary = "#6172b0";
                 inkMuted = "#8990b3";
                 gridLines = "#2e7de9";
-                gridLineOpacity = 0.22;
                 accentBrass = "#8c6c3e";
                 accentSecondary = "#9854f1";
                 accentAlert = "#f52a65";
@@ -433,7 +490,6 @@ QtObject {
                 inkSecondary = "#9aa5ce";
                 inkMuted = "#565f89";
                 gridLines = "#7aa2f7";
-                gridLineOpacity = 0.2;
                 accentBrass = "#e0af68";
                 accentSecondary = "#bb9af7";
                 accentAlert = "#f7768e";
@@ -451,7 +507,6 @@ QtObject {
                 inkSecondary = "#3b4252";
                 inkMuted = "#616e88";
                 gridLines = "#5e81ac";
-                gridLineOpacity = 0.22;
                 accentBrass = "#d08770";
                 accentSecondary = "#88c0d0";
                 accentAlert = "#bf616a";
@@ -467,7 +522,6 @@ QtObject {
                 inkSecondary = "#d8dee9";
                 inkMuted = "#616e88";
                 gridLines = "#88c0d0";
-                gridLineOpacity = 0.22;
                 accentBrass = "#ebcb8b";
                 accentSecondary = "#81a1c1";
                 accentAlert = "#bf616a";
@@ -478,9 +532,76 @@ QtObject {
         Quickshell.execDetached(["/home/parv/.local/bin/carto-set-mode", darkMode ? "dark" : "light"]);
     }
 
-    onFrameThicknessChanged: syncWorkspaceGap()
-    Component.onCompleted: {
-        applyPalette();
+    onFrameThicknessChanged: {
         syncWorkspaceGap();
+        queueSaveConfig();
     }
+    onGridColumnsChanged: queueSaveConfig()
+    onGridRowsChanged: queueSaveConfig()
+    onMicroSubdivisionsChanged: queueSaveConfig()
+    onShowGridLinesChanged: queueSaveConfig()
+    onGridLineOpacityChanged: queueSaveConfig()
+    onActiveThemeIdChanged: queueSaveConfig()
+    onDarkModeChanged: queueSaveConfig()
+    onTextureRoughnessChanged: queueSaveConfig()
+    onWallpaperPathChanged: queueSaveConfig()
+    onWallpaperOpacityChanged: queueSaveConfig()
+    onShowWorldMapChanged: queueSaveConfig()
+    onMatugenEnabledChanged: queueSaveConfig()
+    onMatugenModeChanged: queueSaveConfig()
+    Component.onCompleted: {
+        loadConfig();
+    }
+
+    property Timer saveConfigTimer: Timer {
+        id: saveConfigTimer
+
+        interval: 350
+        repeat: false
+        onTriggered: {
+            if (!themeRoot.configLoaded)
+                return ;
+
+            var cfg = {
+                "geometry": {
+                    "frameThickness": themeRoot.frameThickness,
+                    "gridColumns": themeRoot.gridColumns,
+                    "gridRows": themeRoot.gridRows,
+                    "microGridSubdivisions": themeRoot.microSubdivisions,
+                    "showGridLines": themeRoot.showGridLines,
+                    "gridLineOpacity": themeRoot.gridLineOpacity
+                },
+                "theming": {
+                    "activeTheme": themeRoot.activeThemeId,
+                    "darkMode": themeRoot.darkMode,
+                    "textureRoughness": themeRoot.textureRoughness,
+                    "wallpaperPath": themeRoot.wallpaperPath,
+                    "wallpaperOpacity": themeRoot.wallpaperOpacity,
+                    "showWorldMap": themeRoot.showWorldMap,
+                    "matugenEnabled": themeRoot.matugenEnabled,
+                    "matugenMode": themeRoot.matugenMode
+                },
+                "hardware": {
+                    "refreshRateNormal": 120,
+                    "refreshRatePowerSave": 60,
+                    "activePowerProfile": "balanced"
+                }
+            };
+            var jsonStr = JSON.stringify(cfg, null, 2);
+            Quickshell.execDetached(["/home/parv/.local/bin/carto-config", "save", jsonStr]);
+        }
+    }
+
+    fontLoaderBlackletter: FontLoader {
+        source: "assets/fonts/UnifrakturMaguntia.ttf"
+    }
+
+    fontLoaderTitle: FontLoader {
+        source: "assets/fonts/Cinzel.ttf"
+    }
+
+    fontLoaderHandwritten: FontLoader {
+        source: "assets/fonts/IndieFlower.ttf"
+    }
+
 }
