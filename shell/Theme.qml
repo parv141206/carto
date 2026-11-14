@@ -13,6 +13,7 @@ QtObject {
     // ================= 9. TOKYO NIGHT (NIGHT DRAFTING & STORM BLUEPRINT) =================
     // ================= 10. NORDIC HYDROGRAPHIC (ARCTIC SEA CHART) =================
     // ================= 11. CHARCOAL & CARBON (DEEP GRAPHITE DRAFTING) =================
+    // ================= 12. AMOLED VOID (TRUE PURE BLACK) =================
 
     id: themeRoot
 
@@ -546,20 +547,52 @@ QtObject {
                 accentSuccess = "#2D6A4F";
                 selectionBg = "#C6C8CE";
             } else {
-                // Dark: Deep charcoal vellum (really dark near-black #121214) & bone chalk rulings
-                paperBase = "#121214";
-                paperSecondary = "#1A1B1E";
-                frameBase = "#16171A";
-                frameBorder = "#383C45";
+                // Dark: Deeper charcoal obsidian vellum (#0B0C0E) & bone chalk rulings
+                paperBase = "#0B0C0E";
+                paperSecondary = "#111316";
+                frameBase = "#0E1012";
+                frameBorder = "#2D3038";
                 inkPrimary = "#E4E6EB";
                 inkSecondary = "#9CA0AB";
-                inkMuted = "#636773";
-                gridLines = "#707582";
-                accentBrass = "#E0B354";
-                accentSecondary = "#5C7C99";
-                accentAlert = "#CF4B4B";
+                inkMuted = "#5B606D";
+                gridLines = "#525763";
+                accentBrass = "#E5B85C";
+                accentSecondary = "#53738F";
+                accentAlert = "#D44C4C";
                 accentSuccess = "#4FA869";
-                selectionBg = "#252830";
+                selectionBg = "#1D2026";
+            }
+        } else if (activeThemeId === "amoled") {
+            if (!darkMode) {
+                // Light: High contrast paper
+                paperBase = "#FFFFFF";
+                paperSecondary = "#F4F5F7";
+                frameBase = "#EDEDF0";
+                frameBorder = "#222224";
+                inkPrimary = "#101012";
+                inkSecondary = "#404044";
+                inkMuted = "#707076";
+                gridLines = "#303035";
+                accentBrass = "#B38228";
+                accentSecondary = "#2563EB";
+                accentAlert = "#DC2626";
+                accentSuccess = "#16A34A";
+                selectionBg = "#DCDDE2";
+            } else {
+                // Dark: True pure pitch black (#000000) AMOLED & sharp starlight white ink
+                paperBase = "#000000";
+                paperSecondary = "#0A0A0C";
+                frameBase = "#050506";
+                frameBorder = "#242428";
+                inkPrimary = "#FFFFFF";
+                inkSecondary = "#A6A6AC";
+                inkMuted = "#585860";
+                gridLines = "#3A3A42";
+                accentBrass = "#F59E0B";
+                accentSecondary = "#38BDF8";
+                accentAlert = "#EF4444";
+                accentSuccess = "#10B981";
+                selectionBg = "#16161A";
             }
         }
         Quickshell.execDetached(["/home/parv/.local/bin/carto-set-mode", darkMode ? "dark" : "light"]);

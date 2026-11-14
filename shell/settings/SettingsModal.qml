@@ -307,9 +307,15 @@ Rectangle {
                                 }, {
                                     "id": "charcoal",
                                     "name": "Charcoal & Carbon",
-                                    "desc": "Deep graphite & matte charcoal paper, bone chalk rulings & burnished brass",
-                                    "swatchDark": ["#121214", "#16171A", "#E4E6EB", "#E0B354", "#5C7C99"],
+                                    "desc": "Deep obsidian graphite & dark charcoal paper, bone chalk rulings & burnished brass",
+                                    "swatchDark": ["#0B0C0E", "#0E1012", "#E4E6EB", "#E5B85C", "#53738F"],
                                     "swatchLight": ["#EAEBEE", "#D4D6DB", "#18191C", "#B38228", "#344B5E"]
+                                }, {
+                                    "id": "amoled",
+                                    "name": "AMOLED Void",
+                                    "desc": "Pure pitch-black AMOLED table, starlight white ink & vibrant precision accents",
+                                    "swatchDark": ["#000000", "#050506", "#FFFFFF", "#F59E0B", "#38BDF8"],
+                                    "swatchLight": ["#FFFFFF", "#EDEDF0", "#101012", "#B38228", "#2563EB"]
                                 }]
 
                                 delegate: Rectangle {

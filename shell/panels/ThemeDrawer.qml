@@ -43,8 +43,11 @@ CartoCard {
           swatchDark: ["#2e3440", "#353b49", "#eceff4", "#ebcb8b", "#88c0d0"],
           swatchLight: ["#eceff4", "#d8dee9", "#2e3440", "#d08770", "#5e81ac"] },
         { id: "charcoal", name: "Charcoal & Carbon",
-          swatchDark: ["#121214", "#16171A", "#E4E6EB", "#E0B354", "#5C7C99"],
-          swatchLight: ["#EAEBEE", "#D4D6DB", "#18191C", "#B38228", "#344B5E"] }
+          swatchDark: ["#0B0C0E", "#0E1012", "#E4E6EB", "#E5B85C", "#53738F"],
+          swatchLight: ["#EAEBEE", "#D4D6DB", "#18191C", "#B38228", "#344B5E"] },
+        { id: "amoled", name: "AMOLED Void",
+          swatchDark: ["#000000", "#050506", "#FFFFFF", "#F59E0B", "#38BDF8"],
+          swatchLight: ["#FFFFFF", "#EDEDF0", "#101012", "#B38228", "#2563EB"] }
     ]
 
     ColumnLayout {
