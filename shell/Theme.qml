@@ -12,6 +12,7 @@ QtObject {
     // ================= 8. ROSÉ PINE & ROSÉ PINE DAWN =================
     // ================= 9. TOKYO NIGHT (NIGHT DRAFTING & STORM BLUEPRINT) =================
     // ================= 10. NORDIC HYDROGRAPHIC (ARCTIC SEA CHART) =================
+    // ================= 11. CHARCOAL & CARBON (DEEP GRAPHITE DRAFTING) =================
 
     id: themeRoot
 
@@ -527,6 +528,38 @@ QtObject {
                 accentAlert = "#bf616a";
                 accentSuccess = "#a3be8c";
                 selectionBg = "#434c5e";
+            }
+        } else if (activeThemeId === "charcoal") {
+            if (!darkMode) {
+                // Light: Graphite sketch on bleached cotton paper
+                paperBase = "#EAEBEE";
+                paperSecondary = "#DCDEE2";
+                frameBase = "#D4D6DB";
+                frameBorder = "#282A2F";
+                inkPrimary = "#18191C";
+                inkSecondary = "#454850";
+                inkMuted = "#757984";
+                gridLines = "#454850";
+                accentBrass = "#B38228";
+                accentSecondary = "#344B5E";
+                accentAlert = "#9E2A2B";
+                accentSuccess = "#2D6A4F";
+                selectionBg = "#C6C8CE";
+            } else {
+                // Dark: Deep charcoal vellum (really dark near-black #121214) & bone chalk rulings
+                paperBase = "#121214";
+                paperSecondary = "#1A1B1E";
+                frameBase = "#16171A";
+                frameBorder = "#383C45";
+                inkPrimary = "#E4E6EB";
+                inkSecondary = "#9CA0AB";
+                inkMuted = "#636773";
+                gridLines = "#707582";
+                accentBrass = "#E0B354";
+                accentSecondary = "#5C7C99";
+                accentAlert = "#CF4B4B";
+                accentSuccess = "#4FA869";
+                selectionBg = "#252830";
             }
         }
         Quickshell.execDetached(["/home/parv/.local/bin/carto-set-mode", darkMode ? "dark" : "light"]);

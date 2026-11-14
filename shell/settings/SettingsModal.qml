@@ -304,6 +304,12 @@ Rectangle {
                                     "desc": "Arctic sea chart, snow storm linen, glacier frost & aurora gold",
                                     "swatchDark": ["#2e3440", "#353b49", "#eceff4", "#ebcb8b", "#88c0d0"],
                                     "swatchLight": ["#eceff4", "#d8dee9", "#2e3440", "#d08770", "#5e81ac"]
+                                }, {
+                                    "id": "charcoal",
+                                    "name": "Charcoal & Carbon",
+                                    "desc": "Deep graphite & matte charcoal paper, bone chalk rulings & burnished brass",
+                                    "swatchDark": ["#121214", "#16171A", "#E4E6EB", "#E0B354", "#5C7C99"],
+                                    "swatchLight": ["#EAEBEE", "#D4D6DB", "#18191C", "#B38228", "#344B5E"]
                                 }]
 
                                 delegate: Rectangle {

@@ -1,0 +1,37 @@
+{
+  "id": "charcoal",
+  "name": "Charcoal & Carbon",
+  "description": "Deep graphite & matte charcoal drafting table with warm brass and bone accents",
+  "light": {
+    "paperBase": "#EAEBEE",
+    "paperSecondary": "#DCDEE2",
+    "frameBase": "#D4D6DB",
+    "frameBorder": "#282A2F",
+    "inkPrimary": "#18191C",
+    "inkSecondary": "#454850",
+    "inkMuted": "#757984",
+    "gridLines": "#454850",
+    "gridLineOpacity": 0.18,
+    "accentBrass": "#B38228",
+    "accentSecondary": "#344B5E",
+    "accentAlert": "#9E2A2B",
+    "accentSuccess": "#2D6A4F",
+    "selectionBg": "#C6C8CE"
+  },
+  "dark": {
+    "paperBase": "#121214",
+    "paperSecondary": "#1A1B1E",
+    "frameBase": "#16171A",
+    "frameBorder": "#383C45",
+    "inkPrimary": "#E4E6EB",
+    "inkSecondary": "#9CA0AB",
+    "inkMuted": "#636773",
+    "gridLines": "#707582",
+    "gridLineOpacity": 0.16,
+    "accentBrass": "#E0B354",
+    "accentSecondary": "#5C7C99",
+    "accentAlert": "#CF4B4B",
+    "accentSuccess": "#4FA869",
+    "selectionBg": "#252830"
+  }
+}
