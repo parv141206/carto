@@ -1,0 +1,37 @@
+{
+  "id": "deep_ocean",
+  "name": "Deep Ocean Abyss",
+  "description": "Trench abyss, hydrothermal gold & bioluminescent cyan rulings",
+  "light": {
+    "paperBase": "#EDF4F9",
+    "paperSecondary": "#DCE9F3",
+    "frameBase": "#CFE1EE",
+    "frameBorder": "#1D4E89",
+    "inkPrimary": "#0C2340",
+    "inkSecondary": "#1E4C7A",
+    "inkMuted": "#4D79A2",
+    "gridLines": "#0F4C5C",
+    "gridLineOpacity": 0.20,
+    "accentBrass": "#C68A1B",
+    "accentSecondary": "#0284C7",
+    "accentAlert": "#B91C1C",
+    "accentSuccess": "#047857",
+    "selectionBg": "#BAD4E7"
+  },
+  "dark": {
+    "paperBase": "#03071E",
+    "paperSecondary": "#0A192F",
+    "frameBase": "#071424",
+    "frameBorder": "#1A3B5C",
+    "inkPrimary": "#E0F2FE",
+    "inkSecondary": "#7DD3FC",
+    "inkMuted": "#387193",
+    "gridLines": "#00F5D4",
+    "gridLineOpacity": 0.16,
+    "accentBrass": "#FFB703",
+    "accentSecondary": "#00F5D4",
+    "accentAlert": "#E63946",
+    "accentSuccess": "#10B981",
+    "selectionBg": "#13304A"
+  }
+}

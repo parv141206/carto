@@ -1,0 +1,37 @@
+{
+  "id": "nordic_chart",
+  "name": "Nordic Hydrographic",
+  "description": "Arctic sea chart, snow storm linen, glacier frost & aurora gold",
+  "light": {
+    "paperBase": "#eceff4",
+    "paperSecondary": "#e5e9f0",
+    "frameBase": "#d8dee9",
+    "frameBorder": "#4c566a",
+    "inkPrimary": "#2e3440",
+    "inkSecondary": "#3b4252",
+    "inkMuted": "#616e88",
+    "gridLines": "#5e81ac",
+    "gridLineOpacity": 0.20,
+    "accentBrass": "#d08770",
+    "accentSecondary": "#88c0d0",
+    "accentAlert": "#bf616a",
+    "accentSuccess": "#a3be8c",
+    "selectionBg": "#cdd4df"
+  },
+  "dark": {
+    "paperBase": "#2e3440",
+    "paperSecondary": "#3b4252",
+    "frameBase": "#353b49",
+    "frameBorder": "#4c566a",
+    "inkPrimary": "#eceff4",
+    "inkSecondary": "#d8dee9",
+    "inkMuted": "#616e88",
+    "gridLines": "#88c0d0",
+    "gridLineOpacity": 0.16,
+    "accentBrass": "#ebcb8b",
+    "accentSecondary": "#81a1c1",
+    "accentAlert": "#bf616a",
+    "accentSuccess": "#a3be8c",
+    "selectionBg": "#434c5e"
+  }
+}

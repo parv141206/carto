@@ -1,0 +1,37 @@
+{
+  "id": "tokyo_night",
+  "name": "Tokyo Night",
+  "description": "Night drafting table, neon cyan rulings & warm lantern gold",
+  "light": {
+    "paperBase": "#e1e2e7",
+    "paperSecondary": "#d5d6db",
+    "frameBase": "#cbccd1",
+    "frameBorder": "#343b58",
+    "inkPrimary": "#3760bf",
+    "inkSecondary": "#6172b0",
+    "inkMuted": "#8990b3",
+    "gridLines": "#2e7de9",
+    "gridLineOpacity": 0.20,
+    "accentBrass": "#8c6c3e",
+    "accentSecondary": "#9854f1",
+    "accentAlert": "#f52a65",
+    "accentSuccess": "#587539",
+    "selectionBg": "#b4b5bc"
+  },
+  "dark": {
+    "paperBase": "#1a1b26",
+    "paperSecondary": "#24283b",
+    "frameBase": "#1f2335",
+    "frameBorder": "#414868",
+    "inkPrimary": "#c0caf5",
+    "inkSecondary": "#9aa5ce",
+    "inkMuted": "#565f89",
+    "gridLines": "#7aa2f7",
+    "gridLineOpacity": 0.16,
+    "accentBrass": "#e0af68",
+    "accentSecondary": "#bb9af7",
+    "accentAlert": "#f7768e",
+    "accentSuccess": "#9ece6a",
+    "selectionBg": "#283457"
+  }
+}

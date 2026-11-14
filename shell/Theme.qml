@@ -595,7 +595,23 @@ QtObject {
                 selectionBg = "#16161A";
             }
         }
-        Quickshell.execDetached(["/home/parv/.local/bin/carto-set-mode", darkMode ? "dark" : "light"]);
+        var themePayload = {
+            "mode": darkMode ? "dark" : "light",
+            "themeId": activeThemeId,
+            "paperBase": "" + paperBase,
+            "paperSecondary": "" + paperSecondary,
+            "frameBase": "" + frameBase,
+            "frameBorder": "" + frameBorder,
+            "inkPrimary": "" + inkPrimary,
+            "inkSecondary": "" + inkSecondary,
+            "inkMuted": "" + inkMuted,
+            "accentBrass": "" + accentBrass,
+            "accentSecondary": "" + accentSecondary,
+            "accentAlert": "" + accentAlert,
+            "accentSuccess": "" + accentSuccess,
+            "selectionBg": "" + selectionBg
+        };
+        Quickshell.execDetached(["/home/parv/.local/bin/carto-set-mode", JSON.stringify(themePayload)]);
     }
 
     onFrameThicknessChanged: {
