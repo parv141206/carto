@@ -16,6 +16,12 @@ package.path = glyph .. "/?.lua;" .. glyph .. "/?/init.lua;" .. package.path
 
 local vars = require("variables")
 
+-- Glyph's env.lua sets QT_QPA_PLATFORMTHEME=qtengine, which is not installed
+-- on this machine, so Qt apps got no theming at all. qt6ct-kde is installed
+-- and already points at ~/.config/qt6ct/colors/matugen.conf, which Rules.gtk()
+-- writes, so Qt follows the palette and the light/dark switch like GTK does.
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+
 -- Apps, as Carto launches them
 vars.terminal     = "kitty"
 vars.browser      = "firefox"

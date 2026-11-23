@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
+import qs
 
 // house rules: ~/.config/demonshot/rules.json — единственный источник правды для настроек.
 // Правка из Settings пишет файл (writeAdapter) и сама зовёт нужный apply. applyAll зовёт только shell.qml на старте:
@@ -539,56 +540,97 @@ Singleton {
     // · 3 straight from the active palette. The files are plain overrides that
     // sit on top of adw-gtk3; Carto writes the same three files, so whichever
     // rice started last owns them.
-    FileView { id: gtk3; path: (Quickshell.env("HOME")) + "/.config/gtk-3.0/gtk.css"; printErrors: false }
-    FileView { id: gtk4; path: (Quickshell.env("HOME")) + "/.config/gtk-4.0/gtk.css"; printErrors: false }
-    FileView { id: gtk2; path: (Quickshell.env("HOME")) + "/.gtkrc-2.0"; printErrors: false }
+    readonly property string cfgHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
+    FileView { id: gtk3;    path: cfgHome + "/gtk-3.0/gtk.css";      printErrors: false }
+    FileView { id: gtk4;    path: cfgHome + "/gtk-4.0/gtk.css";      printErrors: false }
+    FileView { id: gtk3ini; path: cfgHome + "/gtk-3.0/settings.ini"; printErrors: false }
+    FileView { id: gtk4ini; path: cfgHome + "/gtk-4.0/settings.ini"; printErrors: false }
+    FileView { id: gtk2;    path: Quickshell.env("HOME") + "/.gtkrc-2.0"; printErrors: false }
+    FileView { id: qt6ct;   path: cfgHome + "/qt6ct/colors/matugen.conf"; printErrors: false }
+    FileView { id: qt5ct;   path: cfgHome + "/qt5ct/colors/matugen.conf"; printErrors: false }
 
     readonly property var gtkModes: [
-        { name: "off",       what: "leave gtk alone" },
+        { name: "off",       what: "light/dark only, adw-gtk3 colours" },
         { name: "mono",      what: "greys + one accent" },
         { name: "wallpaper", what: "tones from the wallpaper" },
         { name: "palette",   what: "the active palette" }
     ]
 
     function gtkColours() {
-        const c = pal.c;                       // 8 greys of the active palette
-        const m = store.gtkMode;
-        if (m === 1) {
-            // mono + accent: greys only, accent reserved for selection
-            return { bg: c[0], base: c[1], card: c[2], line: c[3], dim: c[5], fg: c[7], sel: pal.accent, warn: pal.red };
-        }
-        if (m === 2 && Theme.tones && Theme.tones.length) {
+        const c = pal.c;
+        const base = { bg: c[0], base: c[1], card: c[2], line: c[3], mute: c[4], dim: c[5], fg: c[7], warn: pal.red };
+        if (store.gtkMode === 2 && Theme.tones && Theme.tones.length) {
             const t = Theme.tones;
-            return { bg: c[0], base: c[1], card: c[2], line: c[3], dim: c[5], fg: c[7], sel: t[Math.min(Theme.state.paintAt ?? 0, t.length - 1)], warn: pal.red };
+            return Object.assign(base, { sel: t[Math.min(Theme.state.paintAt ?? 0, t.length - 1)] });
         }
-        return { bg: c[0], base: c[1], card: c[2], line: c[3], dim: c[5], fg: c[7], sel: pal.accent, warn: pal.red };
+        return Object.assign(base, { sel: pal.accent });
     }
 
+    // Light/dark ALWAYS follows Theme.light; gtkMode only decides whether our
+    // own colours go on top of adw-gtk3. Carto writes the same files, so
+    // whichever rice started last owns them.
     function gtk() {
-        if (!store.ext || store.gtkMode === 0) return;
+        if (!store.ext) return;            // off: carto / the system owns these
         const k = gtkColours();
+        const lightOn = Theme.light;
+        const themeName = lightOn ? "adw-gtk3" : "adw-gtk3-dark";
         const head = "/* glyph: written by Rules.gtk(), do not edit by hand */\n";
-        const defs = [
-            ["theme_bg_color", k.bg], ["theme_base_color", k.base], ["theme_fg_color", k.fg],
-            ["theme_text_color", k.fg], ["theme_selected_bg_color", k.sel], ["theme_selected_fg_color", k.bg],
-            ["insensitive_fg_color", k.dim], ["borders", k.line], ["card_bg_color", k.card],
-            ["window_bg_color", k.bg], ["window_fg_color", k.fg], ["view_bg_color", k.base], ["view_fg_color", k.fg],
-            ["headerbar_bg_color", k.card], ["headerbar_fg_color", k.fg],
-            ["popover_bg_color", k.card], ["popover_fg_color", k.fg],
-            ["accent_bg_color", k.sel], ["accent_fg_color", k.bg], ["accent_color", k.sel],
-            ["destructive_bg_color", k.warn], ["warning_bg_color", k.warn], ["error_bg_color", k.warn]
-        ];
-        const css = head + defs.map(([n, v]) => `@define-color ${n} ${v};`).join("\n")
-            + "\n\nwindow, .background { background-color: " + k.bg + "; color: " + k.fg + "; }\n"
-            + "headerbar, .titlebar { background-color: " + k.card + "; color: " + k.fg + "; }\n"
-            + "popover > contents, .card { background-color: " + k.card + "; }\n";
+
+        const ini = "# glyph: written by Rules.gtk(), do not edit by hand\n[Settings]\n"
+            + "gtk-theme-name=" + themeName + "\n"
+            + "gtk-application-prefer-dark-theme=" + (lightOn ? 0 : 1) + "\n";
+        gtk3ini.setText(ini);
+        gtk4ini.setText(ini);
+
+        let css = head;
+        if (store.gtkMode > 0) {
+            const defs = [
+                ["theme_bg_color", k.bg], ["theme_base_color", k.base], ["theme_fg_color", k.fg],
+                ["theme_text_color", k.fg], ["theme_selected_bg_color", k.sel], ["theme_selected_fg_color", k.bg],
+                ["insensitive_fg_color", k.dim], ["borders", k.line], ["card_bg_color", k.card],
+                ["window_bg_color", k.bg], ["window_fg_color", k.fg], ["view_bg_color", k.base], ["view_fg_color", k.fg],
+                ["headerbar_bg_color", k.card], ["headerbar_fg_color", k.fg],
+                ["popover_bg_color", k.card], ["popover_fg_color", k.fg],
+                ["accent_bg_color", k.sel], ["accent_fg_color", k.bg], ["accent_color", k.sel],
+                ["destructive_bg_color", k.warn], ["warning_bg_color", k.warn], ["error_bg_color", k.warn]
+            ];
+            css += defs.map(([n, v]) => "@define-color " + n + " " + v + ";").join("\n")
+                + "\n\nwindow, .background { background-color: " + k.bg + "; color: " + k.fg + "; }\n"
+                + "headerbar, .titlebar { background-color: " + k.card + "; color: " + k.fg + "; }\n"
+                + "popover > contents, .card { background-color: " + k.card + "; }\n";
+        } else {
+            css += "/* colours: off - adw-gtk3 supplies them */\n";
+        }
         gtk3.setText(css);
         gtk4.setText(css);
+
         gtk2.setText("# glyph: written by Rules.gtk(), do not edit by hand\n"
-            + `gtk-color-scheme = "bg_color:${k.bg}\\nfg_color:${k.fg}\\nbase_color:${k.base}\\ntext_color:${k.fg}\\nselected_bg_color:${k.sel}\\nselected_fg_color:${k.bg}"\n`);
-        // GTK only re-reads on a theme change: nudge it there and back.
+            + "gtk-theme-name = \"" + themeName + "\"\n");
+
+        // Qt, same 21-slot palette carto writes for qt5ct/qt6ct
+        if (store.gtkMode > 0) {
+            const act = [k.fg, k.bg, k.fg, k.dim, k.mute, k.dim, k.fg, k.fg, k.fg, k.base, k.base, k.line,
+                         k.sel, k.bg, k.sel, k.sel, k.bg, k.base, k.card, k.fg, k.mute].join(", ");
+            const dis = [k.mute, k.bg, k.fg, k.dim, k.mute, k.dim, k.mute, k.fg, k.mute, k.base, k.base, k.line,
+                         k.sel, k.bg, k.sel, k.sel, k.bg, k.base, k.card, k.mute, k.mute].join(", ");
+            const conf = "[ColorScheme]\nactive_colors=" + act + "\ndisabled_colors=" + dis + "\ninactive_colors=" + act + "\n";
+            qt6ct.setText(conf);
+            qt5ct.setText(conf);
+        }
+
+        // GTK re-reads only on a theme change; the portal tells apps the scheme.
         Quickshell.execDetached(["sh", "-c",
-            "g=org.gnome.desktop.interface; t=$(gsettings get $g gtk-theme); gsettings set $g gtk-theme Adwaita; gsettings set $g gtk-theme \"$t\""]);
+            "g=org.gnome.desktop.interface; "
+            + "gsettings set $g color-scheme '" + (lightOn ? "prefer-light" : "prefer-dark") + "'; "
+            + "gsettings set $g gtk-theme Adwaita; gsettings set $g gtk-theme '" + themeName + "'"]);
+    }
+
+    // Follow the light/dark switch and palette changes without being asked.
+    Timer { id: gtkSoon; interval: 250; onTriggered: root.gtk() }
+    Connections {
+        target: Theme
+        function onLightChanged() { gtkSoon.restart(); }
+        function onPalChanged() { gtkSoon.restart(); }
     }
 
     // старт шелла: всё, кроме яркости (её крутят клавиши и OSD, перетирать на каждом запуске нельзя)
