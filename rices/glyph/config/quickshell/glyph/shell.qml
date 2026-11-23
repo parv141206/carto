@@ -82,6 +82,10 @@ ShellRoot {
         Rules.input();
         Rules.motion();
         Theme.apply();
+        // Carto fork: this shell applies the pieces one by one rather than
+        // through Rules.applyAll(), so the fork's own appliers go here too.
+        Rules.gtk();
+        Rules.swipe(false);
     }
     Connections {
         target: Hyprland

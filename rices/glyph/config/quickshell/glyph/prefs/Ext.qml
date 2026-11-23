@@ -54,6 +54,21 @@ Column {
         text: Rules.gtkModes[root.r.gtkMode]?.what ?? ""
     }
 
+    Row {
+        spacing: 14
+        Reset {
+            text: "reset gtk"
+            dirty: Rules.rev >= 0 && Rules.extDirty("gtk")
+            onHit: Rules.resetExt("gtk")
+        }
+        Reset {
+            text: "reset everything"
+            dirty: Rules.rev >= 0 && (Rules.extDirty("decor") || Rules.extDirty("motion")
+                || Rules.extDirty("windows") || Rules.extDirty("gtk"))
+            onHit: Rules.resetExtAll()
+        }
+    }
+
     Lb {
         width: 620
         wrapMode: Text.WordWrap

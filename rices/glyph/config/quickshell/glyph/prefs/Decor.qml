@@ -60,6 +60,15 @@ Column {
 
     Row {
         spacing: 28
+        Reset {
+            text: "reset decor"
+            dirty: Rules.rev >= 0 && Rules.extDirty("decor")
+            onHit: Rules.resetExt("decor")
+        }
+    }
+
+    Row {
+        spacing: 28
         Dial { label: "active";   from: 20; to: 100; value: root.r.opacityActive;   text: root.r.opacityActive + " %";   onMoved: v => { root.r.opacityActive = v; root.push(); } }
         Dial { label: "inactive"; from: 20; to: 100; value: root.r.opacityInactive; text: root.r.opacityInactive + " %"; onMoved: v => { root.r.opacityInactive = v; root.push(); } }
         Dial { label: "dim";      to: 100;           value: root.r.dimInactive;     text: root.r.dimInactive + " %";     onMoved: v => { root.r.dimInactive = v; root.push(); } }

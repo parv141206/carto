@@ -36,7 +36,7 @@ Singleton {
         watchChanges: true
         onFileChanged: this.reload()
         // запись — раз в конце хода: writeAdapter() на каждое поле подряд путает соседние (пресет меняет четыре разом)
-        onAdapterUpdated: Qt.callLater(file.writeAdapter)
+        onAdapterUpdated: { root.rev++; Qt.callLater(file.writeAdapter); }
         onLoadFailed: err => { if (err === FileViewError.FileNotFound) this.writeAdapter(); } // первый запуск: файл с умолчаниями
 
         // умолчания — как в hypr-конфиге сейчас, чтобы первый запуск ничего не сдвинул
@@ -122,6 +122,12 @@ Singleton {
 
             // GTK 2/3/4 colour sync
             property int gtkMode: 0               // 0 off · 1 mono+accent · 2 wallpaper · 3 palette
+
+            // Which axis gestures.lua was last told to use. Tracked here rather
+            // than read back from the state file: FileView.text() comes back
+            // empty on first load, which made swipe() think it was already in
+            // the right axis and skip the write.
+            property string swipeAxis: "vertical"
         }
     }
 
@@ -381,11 +387,11 @@ Singleton {
 
     // Workspace transition. `style` is hyprland's animation style string.
     readonly property var wsStyles: [
-        { name: "slide",      style: "slide",            what: "push sideways" },
-        { name: "slide up",   style: "slidevert",        what: "push vertically" },
-        { name: "fade",       style: "fade",             what: "cross-dissolve" },
-        { name: "slidefade",  style: "slidefade 20%",    what: "push and dissolve" },
-        { name: "none",       style: "",                 what: "cut, no transition" }
+        { name: "slide",      style: "slide",            axis: "horizontal", what: "push sideways · swipe left/right" },
+        { name: "slide up",   style: "slidevert",        axis: "vertical",   what: "push vertically · swipe up/down" },
+        { name: "fade",       style: "fade",             axis: "",           what: "cross-dissolve · swipe unchanged" },
+        { name: "slidefade",  style: "slidefade 20%",    axis: "horizontal", what: "push and dissolve · swipe left/right" },
+        { name: "none",       style: "",                 axis: "",           what: "cut, no transition" }
     ]
 
     // Named curves. Upstream's own feel is first, so index 0 changes nothing.
@@ -417,6 +423,85 @@ Singleton {
             hypr(`hl.animation({ leaf = "workspaces", enabled = true, speed = ${sp}, bezier = "carto", style = "${w.style}" })`);
         }
         hypr(`hl.animation({ leaf = "windows", enabled = true, speed = ${sp}, bezier = "carto" })`);
+        swipe(false);
+    }
+
+    // ---- Defaults and reset ---------------------------------------------------
+    // One source of truth for every knob this fork added, so a reset button can
+    // put a group back without hunting through the adapter. These match the
+    // values in variables.lua, i.e. the rice as upstream ships it.
+    readonly property var extDefaults: ({
+        decor: {
+            borderMode: 0, gradAngle: 135, borderActive: "#F2F2F2", borderInactive: "#2A2A2A",
+            roundPower: 2, blurSize: 8, blurPasses: 2, blurXray: false, blurVibrancy: 17,
+            blurPopups: true, shadowRange: 10, shadowPower: 4,
+            opacityActive: 100, opacityInactive: 100, dimInactive: 0, gapsWs: 15
+        },
+        motion: { animSpeed: 100, wsStyle: 0, animCurve: 0 },
+        // WINDOWS section, upstream values from variables.lua
+        windows: { gapsIn: 6, gapsOut: 14, border: 2, blur: true, shadow: true, motion: true },
+        gtk: { gtkMode: 0 }
+    })
+
+    // Bumped on every store change. `dirty` bindings read it so they re-run:
+    // QML cannot track the dynamic store[k] lookups inside extDirty().
+    property int rev: 0
+
+    // Is this group away from the shipped values?
+    function extDirty(group) {
+        const d = extDefaults[group];
+        if (!d) return false;
+        for (const k in d) if (store[k] !== d[k]) return true;
+        return false;
+    }
+
+    // Put one group back to the shipped values and re-apply it.
+    function resetExt(group) {
+        const d = extDefaults[group];
+        if (!d) return;
+        for (const k in d) store[k] = d[k];
+        if (group === "gtk") { gtk(); return; }
+        if (group === "motion") { anim(); return; }
+        Theme.apply();                      // decor + windows both live here
+        if (group === "windows") motion();
+    }
+
+    function resetExtAll() {
+        for (const g in extDefaults) {
+            const d = extDefaults[g];
+            for (const k in d) store[k] = d[k];
+        }
+        Theme.apply(); anim(); motion(); gtk();
+    }
+
+    // ---- Touchpad swipe axis --------------------------------------------------
+    // The workspace swipe has to agree with the workspace animation: sliding
+    // sideways while swiping up/down feels broken. hl.gesture cannot be undone
+    // through `hyprctl eval` (it only ever adds), so the axis is written to a
+    // state file that gestures.lua reads, and the config is reloaded. A reload
+    // drops everything we pushed through eval, so the shell re-applies after.
+    FileView { id: swipeFile; path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/rice/ws-swipe"; printErrors: false }
+
+    readonly property string wantSwipe: {
+        if (!store.ext) return "vertical";                  // glyph's own
+        const w = wsStyles[store.wsStyle] ?? wsStyles[0];
+        return w.axis === "" ? store.swipeAxis : w.axis;    // fade/none: leave it
+    }
+
+    function swipe(force) {
+        const want = wantSwipe;
+        if (!force && want === store.swipeAxis) return;
+        store.swipeAxis = want;
+        swipeFile.setText(want + "\n");
+        // reload picks the axis up, then put our live settings back
+        Quickshell.execDetached(["hyprctl", "reload"]);
+        reapply.restart();
+    }
+
+    Timer {
+        id: reapply
+        interval: 600
+        onTriggered: { Theme.apply(); anim(); input(); }
     }
 
     // ---- GTK 2/3/4 ------------------------------------------------------------
@@ -478,6 +563,6 @@ Singleton {
 
     // старт шелла: всё, кроме яркости (её крутят клавиши и OSD, перетирать на каждом запуске нельзя)
     function applyAll() {
-        monitor(); windows(); motion(); night(); paint(); input(); idle(); anim(); gtk();
+        monitor(); windows(); motion(); night(); paint(); input(); idle(); anim(); gtk(); swipe(false);
     }
 }

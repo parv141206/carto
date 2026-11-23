@@ -929,6 +929,11 @@ PanelWindow {
                     Toggle { width: 200; text: "blur"; on: root.r.blur; onFlip: { root.r.blur = !root.r.blur; Theme.apply(); } }
                     Toggle { width: 200; text: "shadow"; on: root.r.shadow; onFlip: { root.r.shadow = !root.r.shadow; Theme.apply(); } }
                     Toggle { width: 200; text: "motion"; on: root.r.motion; onFlip: { root.r.motion = !root.r.motion; Rules.motion(); } }
+                    Reset {
+                        text: "reset windows"
+                        dirty: Rules.rev >= 0 && Rules.extDirty("windows")
+                        onHit: Rules.resetExt("windows")
+                    }
                 }
             }
 

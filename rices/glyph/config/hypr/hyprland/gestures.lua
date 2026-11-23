@@ -11,7 +11,19 @@ hl.config({
     },
 })
 
-hl.gesture({ fingers = vars.workspaceSwipeFingers, direction = "vertical", action = "workspace" })
+-- Carto fork: the workspace swipe follows the workspace ANIMATION. A sideways
+-- slide with a vertical swipe feels wrong, so Rules.swipe() writes the wanted
+-- axis here and reloads. Missing file or unreadable -> glyph's own "vertical".
+local function wsSwipeDir()
+    local p = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/rice/ws-swipe"
+    local f = io.open(p)
+    if not f then return "vertical" end
+    local d = (f:read("l") or ""):gsub("%s", "")
+    f:close()
+    return (d == "horizontal" or d == "vertical") and d or "vertical"
+end
+
+hl.gesture({ fingers = vars.workspaceSwipeFingers, direction = wsSwipeDir(), action = "workspace" })
 hl.gesture({ fingers = vars.gestureFingers, direction = "up", action = "special", workspace_name = "special" })
 hl.gesture({
     fingers   = vars.gestureFingers,

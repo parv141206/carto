@@ -43,6 +43,12 @@ Column {
         onMoved: v => { root.r.animSpeed = v; Rules.anim(); }
     }
 
+    Reset {
+        text: "reset motion"
+        dirty: Rules.rev >= 0 && Rules.extDirty("motion")
+        onHit: Rules.resetExt("motion")
+    }
+
     Lb {
         width: 620
         wrapMode: Text.WordWrap
