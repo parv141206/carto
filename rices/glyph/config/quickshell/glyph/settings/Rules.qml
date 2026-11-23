@@ -403,6 +403,36 @@ Singleton {
         { name: "spring", pts: [0.3, 1.3, 0.3, 1],      what: "overshoot" }
     ]
 
+    // One-tap feels. Each sets the curve, the speed and the workspace
+    // transition together — the three only read well in combination, and
+    // tuning them one at a time is how you end up with something ugly.
+    readonly property var animPresets: [
+        { name: "glyph",  curve: 0, speed: 100, ws: 0, what: "as shipped" },
+        { name: "smooth", curve: 2, speed: 70,  ws: 3, what: "long settle, push and dissolve" },
+        { name: "silk",   curve: 2, speed: 45,  ws: 2, what: "slowest, pure cross-dissolve" },
+        { name: "snappy", curve: 1, speed: 165, ws: 0, what: "fast out, hard stop" },
+        { name: "instant", curve: 3, speed: 300, ws: 4, what: "no easing, workspaces cut" }
+    ]
+
+    // Which preset the current values correspond to, or -1 when they have been
+    // tuned by hand. Read Rules.rev alongside this so bindings re-evaluate.
+    function presetIndex() {
+        for (let i = 0; i < animPresets.length; i++) {
+            const p = animPresets[i];
+            if (store.animCurve === p.curve && store.animSpeed === p.speed && store.wsStyle === p.ws) return i;
+        }
+        return -1;
+    }
+
+    function applyPreset(i) {
+        const p = animPresets[i];
+        if (!p) return;
+        store.animCurve = p.curve;
+        store.animSpeed = p.speed;
+        store.wsStyle = p.ws;
+        anim();                 // also re-points the swipe axis
+    }
+
     // Animations: curve, speed and the workspace transition.
     function anim() {
         if (!moving) return;              // motion off / ultra / game: nothing to shape

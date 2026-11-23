@@ -175,7 +175,9 @@ PanelWindow {
         Column {
             x: 150 - 30 * (1 - root.t)
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 22
+            // the fork added sections; past a dozen the column runs off the
+            // screen and collides with the hint row, so it tightens instead
+            spacing: root.sections.length > 12 ? 13 : 22
             Repeater {
                 model: root.sections
                 Row {
@@ -194,7 +196,7 @@ PanelWindow {
                     }
                     Num {
                         text: word.modelData
-                        font.pixelSize: word.on ? 112 : 46
+                        font.pixelSize: word.on ? 112 : (root.sections.length > 12 ? 35 : 46)
                         color: word.on ? Theme.fg : Theme.mute
                         Behavior on font.pixelSize { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
                         Behavior on color { ColorAnimation { duration: Theme.t } }
