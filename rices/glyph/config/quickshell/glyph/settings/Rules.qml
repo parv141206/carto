@@ -86,6 +86,42 @@ Singleton {
             property bool dnd: false
             property int noteTime: 6      // с, если приложение не задало своё; 0 — ждут, пока не смахнут
             property int noteDeck: 5      // сколько видно в колоде
+
+            // ---- Extensions (Carto fork) -------------------------------------
+            // `ext` is the master switch. With it off every applier below emits
+            // the values upstream Glyph ships, so the rice looks exactly as it
+            // did before any of this existed.
+            property bool ext: false
+
+            // Borders
+            property int borderMode: 0            // 0 theme · 1 gradient · 2 custom
+            property int gradAngle: 135
+            property string borderActive: "#F2F2F2"
+            property string borderInactive: "#2A2A2A"
+
+            // Decoration
+            property int roundPower: 2
+            property int blurSize: 8
+            property int blurPasses: 2
+            property bool blurXray: false
+            property int blurVibrancy: 17         // % -> 0.17
+            property bool blurPopups: true
+            property int shadowRange: 10
+            property int shadowPower: 4
+            property int opacityActive: 100       // %
+            property int opacityInactive: 100
+            property int dimInactive: 0           // %, 0 = off
+
+            // Layout
+            property int gapsWs: 15
+
+            // Motion
+            property int animSpeed: 100           // % of base speed
+            property int wsStyle: 0               // index into Rules.wsStyles
+            property int animCurve: 0             // index into Rules.curves
+
+            // GTK 2/3/4 colour sync
+            property int gtkMode: 0               // 0 off · 1 mono+accent · 2 wallpaper · 3 palette
         }
     }
 
@@ -335,8 +371,113 @@ Singleton {
     readonly property bool blurOn: store.blur && !store.ultra && !store.game
     readonly property bool shadowOn: store.shadow && !store.ultra && !store.game
 
+    // ---- Extensions (Carto fork) --------------------------------------------
+    // Everything below is gated on store.ext. Each applier ALWAYS emits a value
+    // for every key it owns — the upstream default when ext is off — so turning
+    // Extensions off restores the shipped look instead of merely ceasing to
+    // change it.
+
+    readonly property bool extOn: store.ext
+
+    // Workspace transition. `style` is hyprland's animation style string.
+    readonly property var wsStyles: [
+        { name: "slide",      style: "slide",            what: "push sideways" },
+        { name: "slide up",   style: "slidevert",        what: "push vertically" },
+        { name: "fade",       style: "fade",             what: "cross-dissolve" },
+        { name: "slidefade",  style: "slidefade 20%",    what: "push and dissolve" },
+        { name: "none",       style: "",                 what: "cut, no transition" }
+    ]
+
+    // Named curves. Upstream's own feel is first, so index 0 changes nothing.
+    readonly property var curves: [
+        { name: "glyph",  pts: [0.05, 0.9, 0.1, 1.05],  what: "as shipped" },
+        { name: "snap",   pts: [0.15, 0, 0.1, 1],       what: "fast out, hard stop" },
+        { name: "glide",  pts: [0.25, 1, 0.5, 1],       what: "long settle" },
+        { name: "linear", pts: [0, 0, 1, 1],            what: "no easing" },
+        { name: "spring", pts: [0.3, 1.3, 0.3, 1],      what: "overshoot" }
+    ]
+
+    // Animations: curve, speed and the workspace transition.
+    function anim() {
+        if (!moving) return;              // motion off / ultra / game: nothing to shape
+        const s = store;
+        if (!s.ext) {
+            hypr(`hl.curve("carto", { type = "bezier", points = { {0.05, 0.9}, {0.1, 1.05} } })`);
+            hypr(`hl.animation({ leaf = "workspaces", enabled = true, speed = 3, bezier = "carto", style = "slide" })`);
+            return;
+        }
+        const c = curves[s.animCurve] ?? curves[0];
+        const w = wsStyles[s.wsStyle] ?? wsStyles[0];
+        hypr(`hl.curve("carto", { type = "bezier", points = { {${c.pts[0]}, ${c.pts[1]}}, {${c.pts[2]}, ${c.pts[3]}} } })`);
+        // speed is a divisor in hyprland: higher number = slower. 100% -> 3.
+        const sp = Math.max(1, Math.round(3 * 100 / Math.max(10, s.animSpeed)));
+        if (w.style === "") {
+            hypr(`hl.animation({ leaf = "workspaces", enabled = false })`);
+        } else {
+            hypr(`hl.animation({ leaf = "workspaces", enabled = true, speed = ${sp}, bezier = "carto", style = "${w.style}" })`);
+        }
+        hypr(`hl.animation({ leaf = "windows", enabled = true, speed = ${sp}, bezier = "carto" })`);
+    }
+
+    // ---- GTK 2/3/4 ------------------------------------------------------------
+    // Modes: 0 off · 1 mono + accent (the Nothing look) · 2 from the wallpaper
+    // · 3 straight from the active palette. The files are plain overrides that
+    // sit on top of adw-gtk3; Carto writes the same three files, so whichever
+    // rice started last owns them.
+    FileView { id: gtk3; path: (Quickshell.env("HOME")) + "/.config/gtk-3.0/gtk.css"; printErrors: false }
+    FileView { id: gtk4; path: (Quickshell.env("HOME")) + "/.config/gtk-4.0/gtk.css"; printErrors: false }
+    FileView { id: gtk2; path: (Quickshell.env("HOME")) + "/.gtkrc-2.0"; printErrors: false }
+
+    readonly property var gtkModes: [
+        { name: "off",       what: "leave gtk alone" },
+        { name: "mono",      what: "greys + one accent" },
+        { name: "wallpaper", what: "tones from the wallpaper" },
+        { name: "palette",   what: "the active palette" }
+    ]
+
+    function gtkColours() {
+        const c = pal.c;                       // 8 greys of the active palette
+        const m = store.gtkMode;
+        if (m === 1) {
+            // mono + accent: greys only, accent reserved for selection
+            return { bg: c[0], base: c[1], card: c[2], line: c[3], dim: c[5], fg: c[7], sel: pal.accent, warn: pal.red };
+        }
+        if (m === 2 && Theme.tones && Theme.tones.length) {
+            const t = Theme.tones;
+            return { bg: c[0], base: c[1], card: c[2], line: c[3], dim: c[5], fg: c[7], sel: t[Math.min(Theme.state.paintAt ?? 0, t.length - 1)], warn: pal.red };
+        }
+        return { bg: c[0], base: c[1], card: c[2], line: c[3], dim: c[5], fg: c[7], sel: pal.accent, warn: pal.red };
+    }
+
+    function gtk() {
+        if (!store.ext || store.gtkMode === 0) return;
+        const k = gtkColours();
+        const head = "/* glyph: written by Rules.gtk(), do not edit by hand */\n";
+        const defs = [
+            ["theme_bg_color", k.bg], ["theme_base_color", k.base], ["theme_fg_color", k.fg],
+            ["theme_text_color", k.fg], ["theme_selected_bg_color", k.sel], ["theme_selected_fg_color", k.bg],
+            ["insensitive_fg_color", k.dim], ["borders", k.line], ["card_bg_color", k.card],
+            ["window_bg_color", k.bg], ["window_fg_color", k.fg], ["view_bg_color", k.base], ["view_fg_color", k.fg],
+            ["headerbar_bg_color", k.card], ["headerbar_fg_color", k.fg],
+            ["popover_bg_color", k.card], ["popover_fg_color", k.fg],
+            ["accent_bg_color", k.sel], ["accent_fg_color", k.bg], ["accent_color", k.sel],
+            ["destructive_bg_color", k.warn], ["warning_bg_color", k.warn], ["error_bg_color", k.warn]
+        ];
+        const css = head + defs.map(([n, v]) => `@define-color ${n} ${v};`).join("\n")
+            + "\n\nwindow, .background { background-color: " + k.bg + "; color: " + k.fg + "; }\n"
+            + "headerbar, .titlebar { background-color: " + k.card + "; color: " + k.fg + "; }\n"
+            + "popover > contents, .card { background-color: " + k.card + "; }\n";
+        gtk3.setText(css);
+        gtk4.setText(css);
+        gtk2.setText("# glyph: written by Rules.gtk(), do not edit by hand\n"
+            + `gtk-color-scheme = "bg_color:${k.bg}\\nfg_color:${k.fg}\\nbase_color:${k.base}\\ntext_color:${k.fg}\\nselected_bg_color:${k.sel}\\nselected_fg_color:${k.bg}"\n`);
+        // GTK only re-reads on a theme change: nudge it there and back.
+        Quickshell.execDetached(["sh", "-c",
+            "g=org.gnome.desktop.interface; t=$(gsettings get $g gtk-theme); gsettings set $g gtk-theme Adwaita; gsettings set $g gtk-theme \"$t\""]);
+    }
+
     // старт шелла: всё, кроме яркости (её крутят клавиши и OSD, перетирать на каждом запуске нельзя)
     function applyAll() {
-        monitor(); windows(); motion(); night(); paint(); input(); idle();
+        monitor(); windows(); motion(); night(); paint(); input(); idle(); anim(); gtk();
     }
 }

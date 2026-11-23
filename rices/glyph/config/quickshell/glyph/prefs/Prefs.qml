@@ -20,7 +20,7 @@ PanelWindow {
 
     property int sel: 0
     signal wallRequested // обои — свой экран (wall/Walls), его открывает shell.qml
-    readonly property var sections: ["HOME", "DECK", "BAR", "LOOK", "STYLE", "WINDOWS", "DISPLAY", "AUDIO", "POWER", "INPUT", "IDLE", "SHELL"]
+    readonly property var sections: ["HOME", "DECK", "BAR", "LOOK", "STYLE", "WINDOWS", "DISPLAY", "AUDIO", "POWER", "INPUT", "IDLE", "SHELL", "EXT", "DECOR", "MOTION"]
     readonly property string moves: "shift ←→ move · ↵ swap · del drop · drag"
     readonly property string rings: "drag round the rings · scroll"
     readonly property var hints: [moves, moves, moves, "", "hover to preview · ↵ or click sets it", rings, "drag a screen to move it · " + rings, "click or ←→ a device", "↵ or click a mode", rings, "drag the marks", ""]
@@ -1282,6 +1282,25 @@ PanelWindow {
             }
         }
     }
+
+        // ---- Carto fork: extensions, decoration, motion ----
+        Page {
+            k: 12
+            caption: `extensions · ${root.r.ext ? "on" : "off"} · gtk ${Rules.gtkModes[root.r.gtkMode]?.name ?? "off"}`
+            Ext {}
+        }
+
+        Page {
+            k: 13
+            caption: `decor · border ${["theme", "gradient", "custom"][root.r.borderMode]} · blur ${root.r.blurSize}/${root.r.blurPasses} · opacity ${root.r.opacityActive} %`
+            Decor {}
+        }
+
+        Page {
+            k: 14
+            caption: `motion · ${Rules.curves[root.r.animCurve]?.name ?? ""} · ${Rules.wsStyles[root.r.wsStyle]?.name ?? ""} · ${root.r.animSpeed} %`
+            Motion {}
+        }
 
     // раздел справа: виден только выбранный (Tab ходит лишь по видимым), появляется снизу вверх
     component Page: Column {

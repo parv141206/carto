@@ -244,12 +244,39 @@ Singleton {
         const c = x => `"rgb(${hex(x)})"`;
         // тень: в тёмной — еле заметное белое свечение, в светлой — мягкая чёрная
         const shadow = light ? "rgba(0000002E)" : `rgba(${hex(fg)}1A)`;
-        hypr(`hl.config({ general = { gaps_in = ${g ? 0 : r.gapsIn}, gaps_out = ${g ? 0 : r.gapsOut}, border_size = ${g ? 1 : r.border}, allow_tearing = ${g}, `
-           + `col = { active_border = ${c(fg)}, inactive_border = ${c(s3)} } }, `
-           + `decoration = { rounding = ${g ? 0 : st.rounding}, blur = { enabled = ${Rules.blurOn} }, shadow = { enabled = ${Rules.shadowOn}, color = "${shadow}" } }, `
+        // Extensions (Carto fork): when r.ext is off every value below is the one
+        // upstream Glyph ships, so flipping Extensions off restores the rice.
+        const e = r.ext && !g;
+        const bActive = !e || r.borderMode === 0 ? c(fg)
+            : r.borderMode === 1 ? `{ colors = { "rgb(${hex(fg)})", "rgb(${hex(accent)})", "rgb(${hex(fg)})" }, angle = ${r.gradAngle} }`
+            : `"${r.borderActive}"`;
+        const bInactive = !e || r.borderMode !== 2 ? c(s3) : `"${r.borderInactive}"`;
+        const blurSize = e ? r.blurSize : 8;
+        const blurPasses = e ? r.blurPasses : 2;
+        const blurXray = e ? r.blurXray : false;
+        const blurVib = e ? (r.blurVibrancy / 100) : 0.1696;
+        const blurPop = e ? r.blurPopups : true;
+        const shRange = e ? r.shadowRange : 10;
+        const shPower = e ? r.shadowPower : 4;
+        const rPower = e ? r.roundPower : 2;
+        const oAct = e ? (r.opacityActive / 100) : 1;
+        const oInact = e ? (r.opacityInactive / 100) : 1;
+        const dim = e ? (r.dimInactive / 100) : 0;
+        const gWs = e ? r.gapsWs : 15;
+
+        hypr(`hl.config({ general = { gaps_in = ${g ? 0 : r.gapsIn}, gaps_out = ${g ? 0 : r.gapsOut}, gaps_workspaces = ${g ? 0 : gWs}, `
+           + `border_size = ${g ? 1 : r.border}, allow_tearing = ${g}, `
+           + `col = { active_border = ${bActive}, inactive_border = ${bInactive} } }, `
+           + `decoration = { rounding = ${g ? 0 : st.rounding}, rounding_power = ${rPower}, `
+           + `active_opacity = ${oAct}, inactive_opacity = ${oInact}, dim_inactive = ${dim > 0}, dim_strength = ${dim}, `
+           + `blur = { enabled = ${Rules.blurOn}, size = ${blurSize}, passes = ${blurPasses}, xray = ${blurXray}, `
+           + `vibrancy = ${blurVib}, popups = ${blurPop} }, `
+           + `shadow = { enabled = ${Rules.shadowOn}, range = ${shRange}, render_power = ${shPower}, color = "${shadow}" } }, `
            + `group = { col = { border_active = ${c(fg)}, border_inactive = ${c(s3)}, border_locked_active = ${c(fg)}, border_locked_inactive = ${c(mute)} }, `
            + `groupbar = { font_family = "${mono}", text_color = ${c(fg)}, col = { active = ${c(s3)}, inactive = ${c(s1)}, locked_active = ${c(s3)}, locked_inactive = ${c(s1)} } } }, `
            + `misc = { background_color = ${c(bg)} } })`);
+
+        Rules.anim();
 
         kitty.setText("# glyph: written by Theme.apply(), do not edit by hand\n" + [
             ["font_family", "Space Mono"], ["window_padding_width", "26 30"], ["cursor_trail", "0"],
