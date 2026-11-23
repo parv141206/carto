@@ -1,5 +1,5 @@
-# личное: свои бинды hypr и фото наушников
-config/hypr/user.lua
+# Carto fork: config/hypr/user.lua is OUR keybind layer and is tracked.
+# Upstream ignored it because it was each user's personal file.
 config/quickshell/glyph/buds/*.png
 # fontconfig пишет его в config/fonts после fc-cache (install.sh): у каждого свой
 config/fonts/.uuid
