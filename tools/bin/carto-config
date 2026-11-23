@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""
+CARTO Desktop Configuration Manager
+Manages ~/.config/carto/config.json with atomic writes and auto-initialization.
+"""
+
+import sys
+import os
+import json
+import tempfile
+
+CONFIG_DIR = os.path.expanduser("~/.config/carto")
+CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
+WALLPAPER_FILE = os.path.join(CONFIG_DIR, "active_wallpaper.txt")
+DEFAULT_CONFIG = os.path.expanduser("~/projects/carto/config/config.default.json")
+
+def ensure_config():
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    if not os.path.exists(CONFIG_PATH):
+        if os.path.exists(DEFAULT_CONFIG):
+            with open(DEFAULT_CONFIG, "r") as f:
+                data = json.load(f)
+        else:
+            data = {
+                "geometry": {
+                    "frameThickness": 40,
+                    "gridColumns": 16,
+                    "gridRows": 9,
+                    "microGridSubdivisions": 4,
+                    "showGridLines": True,
+                    "gridLineOpacity": 0.22
+                },
+                "theming": {
+                    "activeTheme": "deep_ocean",
+                    "darkMode": True,
+                    "textureRoughness": 0.45,
+                    "wallpaperPath": "",
+                    "wallpaperOpacity": 0.75,
+                    "showWorldMap": True,
+                    "matugenEnabled": False,
+                    "matugenMode": "scheme-tonal-spot"
+                },
+                "hardware": {
+                    "activePowerProfile": "balanced"
+                }
+            }
+        save_config(data)
+    return CONFIG_PATH
+
+def load_config():
+    ensure_config()
+    try:
+        with open(CONFIG_PATH, "r") as f:
+            return json.load(f)
+    except Exception as e:
+        sys.stderr.write(f"Error loading {CONFIG_PATH}: {e}\n")
+        return {}
+
+def save_config(data):
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    # Atomic write via temporary file
+    with tempfile.NamedTemporaryFile("w", dir=CONFIG_DIR, delete=False, suffix=".tmp") as tf:
+        json.dump(data, tf, indent=2)
+        tf.flush()
+        os.fsync(tf.fileno())
+        temp_name = tf.name
+    os.replace(temp_name, CONFIG_PATH)
+
+    # Sync wallpaper path file for carto-system-monitor
+    try:
+        theming = data.get("theming", {})
+        wall_path = theming.get("wallpaperPath", "")
+        with open(WALLPAPER_FILE, "w") as wf:
+            wf.write(wall_path + "\n")
+    except Exception:
+        pass
+
+def main():
+    if len(sys.argv) < 2:
+        ensure_config()
+        print(CONFIG_PATH)
+        return
+
+    cmd = sys.argv[1]
+
+    if cmd == "load":
+        ensure_config()
+        with open(CONFIG_PATH, "r") as f:
+            sys.stdout.write(f.read())
+
+    elif cmd == "save":
+        if len(sys.argv) < 3:
+            sys.stderr.write("Usage: carto-config save '<json_string>'\n")
+            sys.exit(1)
+        raw_json = sys.argv[2]
+        try:
+            data = json.loads(raw_json)
+            save_config(data)
+            print("OK")
+        except Exception as e:
+            sys.stderr.write(f"Failed to parse or save JSON: {e}\n")
+            sys.exit(1)
+
+    elif cmd == "get":
+        if len(sys.argv) < 3:
+            sys.stderr.write("Usage: carto-config get <key.path>\n")
+            sys.exit(1)
+        key_path = sys.argv[2].split(".")
+        data = load_config()
+        curr = data
+        for k in key_path:
+            if isinstance(curr, dict) and k in curr:
+                curr = curr[k]
+            else:
+                curr = None
+                break
+        if curr is not None:
+            if isinstance(curr, (dict, list)):
+                print(json.dumps(curr))
+            else:
+                print(curr)
+
+    elif cmd == "set":
+        if len(sys.argv) < 4:
+            sys.stderr.write("Usage: carto-config set <key.path> <value>\n")
+            sys.exit(1)
+        key_path = sys.argv[2].split(".")
+        val_raw = sys.argv[3]
+        try:
+            val = json.loads(val_raw)
+        except Exception:
+            val = val_raw
+
+        data = load_config()
+        curr = data
+        for k in key_path[:-1]:
+            if k not in curr or not isinstance(curr[k], dict):
+                curr[k] = {}
+            curr = curr[k]
+        curr[key_path[-1]] = val
+        save_config(data)
+        print("OK")
+
+    else:
+        sys.stderr.write(f"Unknown command: {cmd}\n")
+        sys.exit(1)
+
+if __name__ == "__main__":
+    main()

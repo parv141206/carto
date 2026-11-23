@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -e
+
+DIR="$HOME/Pictures/Screenshots"
+mkdir -p "$DIR"
+FILENAME="$DIR/screenshot_$(date +'%Y%m%d_%H%M%S').png"
+MODE="${1:-region}"
+
+case "$MODE" in
+    region)
+        GEOM=$(slurp -b "#19161388" -c "#C59235" -w 1 -d)
+        if [ -n "$GEOM" ]; then
+            grim -g "$GEOM" - | satty --filename - \
+                --output-filename "$FILENAME" \
+                --copy-command "wl-copy -t image/png" \
+                --save-after-copy \
+                --early-exit copy save
+        fi
+        ;;
+    window)
+        GEOM=$(hyprctl clients -j | jq -r '.[] | select(.focusHistoryID == 0) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')
+        if [ -n "$GEOM" ]; then
+            grim -g "$GEOM" - | satty --filename - \
+                --output-filename "$FILENAME" \
+                --copy-command "wl-copy -t image/png" \
+                --save-after-copy \
+                --early-exit copy save
+        else
+            grim - | satty --filename - \
+                --output-filename "$FILENAME" \
+                --copy-command "wl-copy -t image/png" \
+                --save-after-copy \
+                --early-exit copy save
+        fi
+        ;;
+    output|full)
+        grim - | satty --filename - \
+            --output-filename "$FILENAME" \
+            --copy-command "wl-copy -t image/png" \
+            --save-after-copy \
+            --early-exit copy save
+        ;;
+    *)
+        grim - | satty --filename - \
+            --output-filename "$FILENAME" \
+            --copy-command "wl-copy -t image/png" \
+            --save-after-copy \
+            --early-exit copy save
+        ;;
+esac

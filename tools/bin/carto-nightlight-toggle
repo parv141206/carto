@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Carto Night Light Toggle (hyprsunset)
+
+if pgrep -x hyprsunset >/dev/null 2>&1; then
+    pkill -x hyprsunset
+    echo "0" > /tmp/carto_nightlight_state
+    notify-send -i "weather-clear-night" "Carto Drafting Table" "Daylight Spectrum Restored (Native K)"
+else
+    hyprsunset -t 3800 >/dev/null 2>&1 &
+    echo "1" > /tmp/carto_nightlight_state
+    notify-send -i "weather-clear-night" "Carto Drafting Table" "Warm Candlelight Drafting Spectrum (3800K)"
+fi

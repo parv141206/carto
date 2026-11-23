@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Carto Matugen Apply Helper
+
+JSON_FILE="/tmp/matugen-carto.json"
+if [ ! -f "$JSON_FILE" ]; then
+    exit 0
+fi
+
+PRIMARY=$(jq -r '.colors.primary.default.hex // empty' "$JSON_FILE" 2>/dev/null)
+SURFACE=$(jq -r '.colors.surface.default.hex // empty' "$JSON_FILE" 2>/dev/null)
+
+if [ -n "$PRIMARY" ]; then
+    notify-send -i "preferences-desktop-theme" "Carto Theming" "Matugen palette extracted successfully!"
+fi

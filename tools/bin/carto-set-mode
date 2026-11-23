@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""
+CARTO Desktop Theme & GTK Styler
+Applies active Carto theme colors to GTK 2, GTK 3, and GTK 4 (libadwaita) applications,
+preserving pristine Adwaita controls, curves, typography, and layout with the theme's colors.
+"""
+
+import sys
+import os
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG_DIR = HOME / ".config"
+GTK2_FILE = HOME / ".gtkrc-2.0"
+GTK2_ALT = CONFIG_DIR / "gtkrc-2.0"
+GTK2_ALT2 = CONFIG_DIR / "gtkrc"
+GTK3_DIR = CONFIG_DIR / "gtk-3.0"
+GTK4_DIR = CONFIG_DIR / "gtk-4.0"
+QT5CT_DIR = CONFIG_DIR / "qt5ct" / "colors"
+QT6CT_DIR = CONFIG_DIR / "qt6ct" / "colors"
+THEMES_DIR = Path(os.environ.get("CARTO_ROOT", Path(__file__).resolve().parent.parent.parent)) / "config" / "themes"
+
+def backup_once(path):
+    """Keep a one-time copy of a user file before Carto first overwrites it.
+
+    Carto rewrites the GTK config files every time the palette changes. Without
+    this, the first theme switch would silently destroy any hand-written GTK
+    CSS with no way back.
+    """
+    path = Path(path)
+    if not path.exists():
+        return
+    backup = path.with_name(path.name + ".carto-backup")
+    if backup.exists():
+        return
+    marker = "CARTO Dynamic"
+    try:
+        if marker in path.read_text(errors="ignore"):
+            return  # already a Carto-generated file; nothing of the user's to save
+        shutil.copy2(path, backup)
+        sys.stderr.write(f"[carto-set-mode] Saved your previous {path.name} to {backup}\n")
+    except Exception as e:
+        sys.stderr.write(f"[carto-set-mode] Warning: could not back up {path}: {e}\n")
+
+
+def get_contrast_color(hex_color):
+    """Return dark '#101012' or light '#ffffff' for maximum contrast on hex_color."""
+    hex_str = hex_color.lstrip("#")
+    if len(hex_str) == 3:
+        hex_str = "".join(c * 2 for c in hex_str)
+    try:
+        r = int(hex_str[0:2], 16)
+        g = int(hex_str[2:4], 16)
+        b = int(hex_str[4:6], 16)
+        lum = 0.299 * r + 0.587 * g + 0.114 * b
+        return "#101012" if lum > 140 else "#ffffff"
+    except Exception:
+        return "#ffffff"
+
+def parse_input():
+    # 1. JSON string argument (from Theme.qml or CLI)
+    if len(sys.argv) > 1 and sys.argv[1].strip().startswith("{"):
+        try:
+            return json.loads(sys.argv[1])
+        except Exception as e:
+            sys.stderr.write(f"[carto-set-mode] Warning: error parsing JSON arg: {e}\n")
+
+    # 2. Positional arguments (e.g. 'carto-set-mode dark [themeId]')
+    mode = "dark"
+    theme_id = None
+    if len(sys.argv) > 1:
+        arg1 = sys.argv[1].lower()
+        if arg1 in ("dark", "light"):
+            mode = arg1
+        else:
+            theme_id = arg1
+    if len(sys.argv) > 2:
+        arg2 = sys.argv[2].lower()
+        if arg2 in ("dark", "light"):
+            mode = arg2
+        else:
+            theme_id = arg2
+
+    # 3. Read active theme from ~/.config/carto/config.json if not specified
+    carto_cfg = CONFIG_DIR / "carto" / "config.json"
+    if not theme_id and carto_cfg.exists():
+        try:
+            with open(carto_cfg, "r") as f:
+                cdata = json.load(f)
+                theme_id = cdata.get("theming", {}).get("activeTheme", "charcoal")
+                if len(sys.argv) <= 1 and "darkMode" in cdata.get("theming", {}):
+                    mode = "dark" if cdata["theming"]["darkMode"] else "light"
+        except Exception:
+            pass
+
+    if not theme_id:
+        theme_id = "charcoal"
+
+    # 4. Load palette from theme JSON
+    theme_file = THEMES_DIR / f"{theme_id}.json"
+    palette = {}
+    if theme_file.exists():
+        try:
+            with open(theme_file, "r") as f:
+                tdata = json.load(f)
+                palette = tdata.get(mode, {})
+        except Exception as e:
+            sys.stderr.write(f"[carto-set-mode] Warning: error loading {theme_file}: {e}\n")
+
+    return {
+        "mode": mode,
+        "themeId": theme_id,
+        "paperBase": palette.get("paperBase", "#0B0C0E" if mode == "dark" else "#EAEBEE"),
+        "paperSecondary": palette.get("paperSecondary", "#111316" if mode == "dark" else "#DCDEE2"),
+        "frameBase": palette.get("frameBase", "#0E1012" if mode == "dark" else "#D4D6DB"),
+        "frameBorder": palette.get("frameBorder", "#2D3038" if mode == "dark" else "#282A2F"),
+        "inkPrimary": palette.get("inkPrimary", "#E4E6EB" if mode == "dark" else "#18191C"),
+        "inkSecondary": palette.get("inkSecondary", "#9CA0AB" if mode == "dark" else "#454850"),
+        "inkMuted": palette.get("inkMuted", "#5B606D" if mode == "dark" else "#757984"),
+        "accentBrass": palette.get("accentBrass", "#E5B85C" if mode == "dark" else "#B38228"),
+        "accentSecondary": palette.get("accentSecondary", "#53738F" if mode == "dark" else "#344B5E"),
+        "accentAlert": palette.get("accentAlert", "#D44C4C" if mode == "dark" else "#9E2A2B"),
+        "accentSuccess": palette.get("accentSuccess", "#4FA869" if mode == "dark" else "#2D6A4F"),
+        "selectionBg": palette.get("selectionBg", "#1D2026" if mode == "dark" else "#C6C8CE")
+    }
+
+def apply_theme():
+    data = parse_input()
+    mode = data.get("mode", "dark")
+    is_dark = (mode == "dark")
+    theme_id = data.get("themeId", "charcoal")
+
+    paper_base = data.get("paperBase", "#0B0C0E")
+    paper_secondary = data.get("paperSecondary", "#111316")
+    frame_base = data.get("frameBase", "#0E1012")
+    frame_border = data.get("frameBorder", "#2D3038")
+    ink_primary = data.get("inkPrimary", "#E4E6EB")
+    ink_secondary = data.get("inkSecondary", "#9CA0AB")
+    ink_muted = data.get("inkMuted", "#5B606D")
+    accent_brass = data.get("accentBrass", "#E5B85C")
+    accent_secondary = data.get("accentSecondary", "#53738F")
+    accent_alert = data.get("accentAlert", "#D44C4C")
+    accent_success = data.get("accentSuccess", "#4FA869")
+    selection_bg = data.get("selectionBg", "#1D2026")
+
+    accent_fg = get_contrast_color(accent_brass)
+    accent_sec_fg = get_contrast_color(accent_secondary)
+
+    # 1. GTK 4 CSS (libadwaita palette override — clean plain Adwaita)
+    gtk4_css = f"""/* CARTO Dynamic GTK 4 Theme ({theme_id} - {mode}) */
+/* Plain Adwaita layout & widgets with Carto Palette */
+
+@define-color accent_color {accent_brass};
+@define-color accent_bg_color {accent_brass};
+@define-color accent_fg_color {accent_fg};
+
+@define-color window_bg_color {paper_base};
+@define-color window_fg_color {ink_primary};
+
+@define-color view_bg_color {paper_base};
+@define-color view_fg_color {ink_primary};
+
+@define-color headerbar_bg_color {frame_base};
+@define-color headerbar_fg_color {ink_primary};
+@define-color headerbar_border_color {frame_border};
+@define-color headerbar_backdrop_color {frame_base};
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.15);
+
+@define-color card_bg_color {paper_secondary};
+@define-color card_fg_color {ink_primary};
+@define-color card_border_color {frame_border};
+
+@define-color popover_bg_color {paper_secondary};
+@define-color popover_fg_color {ink_primary};
+
+@define-color dialog_bg_color {paper_secondary};
+@define-color dialog_fg_color {ink_primary};
+
+@define-color sidebar_bg_color {frame_base};
+@define-color sidebar_fg_color {ink_primary};
+@define-color sidebar_backdrop_color {paper_base};
+@define-color sidebar_border_color {frame_border};
+
+@define-color secondary_sidebar_bg_color {paper_secondary};
+@define-color secondary_sidebar_fg_color {ink_primary};
+
+@define-color borders {frame_border};
+@define-color border_color {frame_border};
+@define-color scrollbar_outline_color {frame_border};
+
+@define-color destructive_color {accent_alert};
+@define-color destructive_bg_color {accent_alert};
+@define-color destructive_fg_color #ffffff;
+
+@define-color success_color {accent_success};
+@define-color success_bg_color {accent_success};
+@define-color success_fg_color #ffffff;
+
+@define-color warning_color #f59e0b;
+@define-color warning_bg_color #f59e0b;
+@define-color warning_fg_color #101012;
+
+@define-color error_color {accent_alert};
+@define-color error_bg_color {accent_alert};
+@define-color error_fg_color #ffffff;
+"""
+
+    # 2. GTK 3 CSS (adw-gtk3 & classic GTK3 apps)
+    gtk3_css = gtk4_css + f"""
+/* Classic GTK3 Backward Compatibility */
+@define-color theme_bg_color @window_bg_color;
+@define-color theme_fg_color @window_fg_color;
+@define-color theme_base_color @view_bg_color;
+@define-color theme_text_color @view_fg_color;
+@define-color theme_selected_bg_color @accent_bg_color;
+@define-color theme_selected_fg_color @accent_fg_color;
+@define-color insensitive_bg_color @card_bg_color;
+@define-color insensitive_fg_color {ink_muted};
+@define-color insensitive_base_color @view_bg_color;
+@define-color theme_unfocused_bg_color @window_bg_color;
+@define-color theme_unfocused_fg_color @window_fg_color;
+@define-color theme_unfocused_base_color @view_bg_color;
+@define-color theme_unfocused_text_color @view_fg_color;
+@define-color theme_unfocused_selected_bg_color @accent_bg_color;
+@define-color theme_unfocused_selected_fg_color @accent_fg_color;
+"""
+
+    # 3. Settings.ini for GTK 3 & GTK 4
+    gtk_theme_name = "adw-gtk3-dark" if is_dark else "adw-gtk3"
+    prefer_dark_val = "1" if is_dark else "0"
+    settings_ini = f"""[Settings]
+gtk-theme-name={gtk_theme_name}
+gtk-icon-theme-name=Adwaita
+gtk-font-name=Inter 11
+gtk-cursor-theme-name=Adwaita
+gtk-cursor-theme-size=24
+gtk-application-prefer-dark-theme={prefer_dark_val}
+gtk-decoration-layout=icon:close
+"""
+
+    # 4. GTK 2 Configuration (~/.gtkrc-2.0)
+    gtk2_rc = f"""# CARTO Dynamic GTK 2 Configuration ({theme_id} - {mode})
+gtk-theme-name = "Adwaita"
+gtk-icon-theme-name = "Adwaita"
+gtk-cursor-theme-name = "Adwaita"
+gtk-cursor-theme-size = 24
+gtk-font-name = "Inter 11"
+
+gtk_color_scheme = "bg_color:{frame_base};fg_color:{ink_primary};base_color:{paper_base};text_color:{ink_primary};selected_bg_color:{accent_brass};selected_fg_color:{accent_fg};tooltip_bg_color:{paper_secondary};tooltip_fg_color:{ink_primary}"
+
+style "carto-adwaita-default" {{
+    bg[NORMAL] = "{frame_base}"
+    bg[PRELIGHT] = "{paper_secondary}"
+    bg[ACTIVE] = "{paper_base}"
+    bg[SELECTED] = "{accent_brass}"
+    bg[INSENSITIVE] = "{frame_base}"
+
+    fg[NORMAL] = "{ink_primary}"
+    fg[PRELIGHT] = "{ink_primary}"
+    fg[ACTIVE] = "{ink_primary}"
+    fg[SELECTED] = "{accent_fg}"
+    fg[INSENSITIVE] = "{ink_muted}"
+
+    base[NORMAL] = "{paper_base}"
+    base[PRELIGHT] = "{paper_secondary}"
+    base[ACTIVE] = "{paper_secondary}"
+    base[SELECTED] = "{accent_brass}"
+    base[INSENSITIVE] = "{frame_base}"
+
+    text[NORMAL] = "{ink_primary}"
+    text[PRELIGHT] = "{ink_primary}"
+    text[ACTIVE] = "{ink_primary}"
+    text[SELECTED] = "{accent_fg}"
+    text[INSENSITIVE] = "{ink_muted}"
+}}
+class "GtkWidget" style "carto-adwaita-default"
+"""
+
+    # Ensure directories exist
+    GTK3_DIR.mkdir(parents=True, exist_ok=True)
+    GTK4_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Preserve whatever the user had before Carto first took over these files.
+    for target in (GTK4_DIR / "gtk.css", GTK4_DIR / "settings.ini",
+                   GTK3_DIR / "gtk.css", GTK3_DIR / "settings.ini",
+                   GTK2_FILE, GTK2_ALT, GTK2_ALT2):
+        backup_once(target)
+
+    # Write GTK 4 files
+    with open(GTK4_DIR / "gtk.css", "w") as f:
+        f.write(gtk4_css)
+    with open(GTK4_DIR / "settings.ini", "w") as f:
+        f.write(settings_ini)
+
+    # Write GTK 3 files
+    with open(GTK3_DIR / "gtk.css", "w") as f:
+        f.write(gtk3_css)
+    with open(GTK3_DIR / "settings.ini", "w") as f:
+        f.write(settings_ini)
+
+    # Write GTK 2 files
+    with open(GTK2_FILE, "w") as f:
+        f.write(gtk2_rc)
+    try:
+        with open(GTK2_ALT, "w") as f:
+            f.write(gtk2_rc)
+        with open(GTK2_ALT2, "w") as f:
+            f.write(gtk2_rc)
+    except Exception:
+        pass
+
+    # 5. Qt5 / Qt6ct sync if present
+    try:
+        palette_line = f"{ink_primary}, {frame_base}, {ink_primary}, {ink_secondary}, {ink_muted}, {ink_secondary}, {ink_primary}, {ink_primary}, {ink_primary}, {paper_base}, {paper_base}, {frame_border}, {accent_brass}, {accent_fg}, {accent_secondary}, {accent_brass}, {accent_fg}, {paper_base}, {paper_secondary}, {ink_primary}, {ink_muted}"
+        disabled_line = f"{ink_muted}, {frame_base}, {ink_primary}, {ink_secondary}, {ink_muted}, {ink_secondary}, {ink_muted}, {ink_primary}, {ink_muted}, {paper_base}, {paper_base}, {frame_border}, {accent_brass}, {accent_fg}, {accent_secondary}, {accent_brass}, {accent_fg}, {paper_base}, {paper_secondary}, {ink_muted}, {ink_muted}"
+        qt_conf = f"""[ColorScheme]
+active_colors={palette_line}
+disabled_colors={disabled_line}
+inactive_colors={palette_line}
+"""
+        if QT6CT_DIR.parent.exists():
+            QT6CT_DIR.mkdir(parents=True, exist_ok=True)
+            with open(QT6CT_DIR / "matugen.conf", "w") as f:
+                f.write(qt_conf)
+
+        if QT5CT_DIR.parent.exists():
+            QT5CT_DIR.mkdir(parents=True, exist_ok=True)
+            with open(QT5CT_DIR / "matugen.conf", "w") as f:
+                f.write(qt_conf)
+    except Exception as e:
+        sys.stderr.write(f"[carto-set-mode] Warning: Qt color sync: {e}\n")
+
+    # 6. Notify GNOME / GSettings & portal
+    try:
+        desired_scheme = "prefer-dark" if is_dark else "prefer-light"
+        subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", desired_scheme], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", gtk_theme_name], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+    # Touch CSS files to ensure file monitors trigger instant repaints
+    try:
+        os.utime(GTK3_DIR / "gtk.css", None)
+        os.utime(GTK4_DIR / "gtk.css", None)
+    except Exception:
+        pass
+
+    print(f"Applied Carto theme '{theme_id}' ({mode}) to GTK 2, 3, 4 successfully.")
+
+if __name__ == "__main__":
+    apply_theme()

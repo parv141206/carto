@@ -1,0 +1,8 @@
+{
+    "name": "CARTO",
+    "tagline": "cartographer's drafting table",
+    "title": "Space Grotesk",
+    "text": "Space Grotesk",
+    "bg": "#181512", "surface": "#221E1A", "line": "#4A3B32", "fg": "#D8CEB9", "dim": "#A89F8D", "accent": "#E5A93C",
+    "palette": ["#181512", "#221E1A", "#2B2118", "#4A3B32", "#A89F8D", "#D8CEB9", "#E5A93C", "#C24D4D"]
+}

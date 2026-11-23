@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+mkdir -p "$HOME/Videos"
+
+if pgrep -x "wf-recorder" > /dev/null; then
+    pkill -INT -x wf-recorder
+    notify-send "Screen Recording" "Recording saved to ~/Videos" -i camera-video
+else
+    FILENAME="$HOME/Videos/recording_$(date +'%Y%m%d_%H%M%S').mp4"
+    notify-send "Screen Recording" "Recording started..." -i media-record
+    wf-recorder -f "$FILENAME"
+fi

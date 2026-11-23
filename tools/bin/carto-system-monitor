@@ -1,0 +1,206 @@
+#!/usr/bin/env bash
+# Carto Live System Monitor (Outputs JSON for Quickshell every 2 seconds)
+
+# 1. Volume
+VOL=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk '{print $2}')
+[ -z "$VOL" ] && VOL=0.50
+
+# 2. Brightness
+BRIGHT_RAW=$(brightnessctl -m 2>/dev/null | awk -F, '{print $4}' | tr -d '%')
+[ -z "$BRIGHT_RAW" ] && BRIGHT_RAW=80
+BRIGHT=$(awk -v b="$BRIGHT_RAW" 'BEGIN {printf "%.2f", b/100}')
+
+# 3. RAM
+RAM=$(awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END {printf "%.1fG", (t-a)/1048576}' /proc/meminfo 2>/dev/null)
+[ -z "$RAM" ] && RAM="4.0G"
+
+# 4. CPU %
+CPU=$(awk '{u=$2+$4; t=$2+$4+$5; if (NR==1){u1=u; t1=t;} else printf "%.0f", ($2+$4-u1)*100/($2+$4+$5-t1)}' <(grep '^cpu ' /proc/stat; sleep 0.04; grep '^cpu ' /proc/stat) 2>/dev/null)
+[ -z "$CPU" ] && CPU="10"
+
+# 5. CPU Temperature (°C)
+CPU_TEMP="50°C"
+if [ -f /sys/class/thermal/thermal_zone8/temp ]; then
+    RAW_T=$(cat /sys/class/thermal/thermal_zone8/temp 2>/dev/null)
+    [ -n "$RAW_T" ] && CPU_TEMP="$(( RAW_T / 1000 ))°C"
+elif [ -f /sys/class/thermal/thermal_zone0/temp ]; then
+    RAW_T=$(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)
+    [ -n "$RAW_T" ] && CPU_TEMP="$(( RAW_T / 1000 ))°C"
+fi
+
+# 6. GPU Temperature (°C)
+GPU_TEMP="48°C"
+if [ -f /sys/class/thermal/thermal_zone4/temp ]; then
+    RAW_G=$(cat /sys/class/thermal/thermal_zone4/temp 2>/dev/null)
+    [ -n "$RAW_G" ] && GPU_TEMP="$(( RAW_G / 1000 ))°C"
+fi
+
+# 7. Microphone Status
+MIC_ACTIVE=false
+if grep -q "RUNNING" /proc/asound/card*/pcm*c/sub*/status 2>/dev/null; then
+    MIC_ACTIVE=true
+fi
+
+# 8. Active WiFi SSID
+SSID=$(nmcli -t -f active,ssid dev wifi 2>/dev/null | grep '^yes:' | cut -d: -f2 | head -n1)
+[ -z "$SSID" ] && SSID="Disconnected"
+
+# 9. Bluetooth Status & Connected Device
+BT_NAME="Off"
+if bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
+    CONNECTED=$(bluetoothctl devices Connected 2>/dev/null | head -n1 | cut -d' ' -f3-)
+    if [ -n "$CONNECTED" ]; then
+        BT_NAME="$CONNECTED"
+    else
+        BT_NAME="No Device"
+    fi
+fi
+
+# 10. Root Disk Free Space
+DISK_FREE=$(df -h / 2>/dev/null | awk 'NR==2 {print $4}')
+[ -z "$DISK_FREE" ] && DISK_FREE="10G"
+
+# 11. Active Wallpaper Path
+WALL_PATH=""
+if [ -f "$HOME"/.config/carto/active_wallpaper.txt ]; then
+    WALL_PATH=$(cat "$HOME"/.config/carto/active_wallpaper.txt 2>/dev/null | head -n1)
+fi
+
+# 12. Audio Output Sink Device & Icon
+SINK_RAW=$(wpctl status 2>/dev/null | awk '/Sinks:/, /Sources:/' | grep '\*' | head -n1 | sed -e 's/^[[:space:]*│]*[0-9]*\.[[:space:]]*//' -e 's/[[:space:]]*\[.*//')
+SINK_LABEL="Speakers"
+SINK_ICON="󰓃"
+if echo "$SINK_RAW" | grep -qiE "USB|Headphone|Headset"; then
+    SINK_LABEL="Headphones"
+    SINK_ICON="󰋋"
+elif echo "$SINK_RAW" | grep -qiE "HDMI|DisplayPort"; then
+    SINK_LABEL="HDMI Display"
+    SINK_ICON="󰡁"
+elif echo "$SINK_RAW" | grep -qiE "Bluetooth|bluez"; then
+    SINK_LABEL="Bluetooth"
+    SINK_ICON="󰂰"
+fi
+
+# 13. Network Rx/Tx Speeds
+IFACE=$(ip route show default 2>/dev/null | awk '{print $5}' | head -n1)
+NET_DOWN="0K"
+NET_UP="0K"
+if [ -n "$IFACE" ]; then
+    NOW=$(date +%s%N)
+    LINE=$(awk -v iface="$IFACE:" '$1 == iface {print $2, $10}' /proc/net/dev 2>/dev/null)
+    CURR_RX=$(echo "$LINE" | awk '{print $1}')
+    CURR_TX=$(echo "$LINE" | awk '{print $2}')
+    
+    STATE_FILE="/tmp/carto_net_state"
+    if [ -f "$STATE_FILE" ] && [ -n "$CURR_RX" ] && [ -n "$CURR_TX" ]; then
+        read -r PREV_TIME PREV_RX PREV_TX < "$STATE_FILE"
+        DIFF_TIME=$(awk -v now="$NOW" -v prev="$PREV_TIME" 'BEGIN {print (now - prev) / 1000000000}')
+        if (( $(echo "$DIFF_TIME > 0.5" | bc -l 2>/dev/null || echo 0) )); then
+            BPS_RX=$(awk -v c="$CURR_RX" -v p="$PREV_RX" -v t="$DIFF_TIME" 'BEGIN {printf "%.0f", (c - p) / t}')
+            BPS_TX=$(awk -v c="$CURR_TX" -v p="$PREV_TX" -v t="$DIFF_TIME" 'BEGIN {printf "%.0f", (c - p) / t}')
+            
+            if [ "$BPS_RX" -gt 1048576 ]; then
+                NET_DOWN=$(awk -v b="$BPS_RX" 'BEGIN {printf "%.1fM", b/1048576}')
+            else
+                NET_DOWN=$(awk -v b="$BPS_RX" 'BEGIN {printf "%.0fK", b/1024}')
+            fi
+            
+            if [ "$BPS_TX" -gt 1048576 ]; then
+                NET_UP=$(awk -v b="$BPS_TX" 'BEGIN {printf "%.1fM", b/1048576}')
+            else
+                NET_UP=$(awk -v b="$BPS_TX" 'BEGIN {printf "%.0fK", b/1024}')
+            fi
+        fi
+    fi
+    echo "$NOW $CURR_RX $CURR_TX" > "$STATE_FILE"
+fi
+
+# 14. Weather & Barometric Pressure (Cached every 15 mins)
+WEATHER_FILE="/tmp/carto_weather.txt"
+if [ ! -f "$WEATHER_FILE" ] || [ $(find "$WEATHER_FILE" -mmin +15 2>/dev/null) ]; then
+    (
+        W_DATA=$(curl -s --max-time 1.5 "wttr.in/?format=%c+%t+%P" 2>/dev/null)
+        if [ -n "$W_DATA" ]; then
+            echo "$W_DATA" > "$WEATHER_FILE"
+        elif [ ! -f "$WEATHER_FILE" ]; then
+            echo "☀️ +29°C 1011hPa" > "$WEATHER_FILE"
+        fi
+    ) >/dev/null 2>&1 &
+fi
+WEATHER_TEXT=$(cat "$WEATHER_FILE" 2>/dev/null || echo "☀️ +29°C 1011hPa")
+
+# 15. Night Light Active
+NIGHT_LIGHT=false
+if pgrep -x hyprsunset >/dev/null 2>&1; then
+    NIGHT_LIGHT=true
+fi
+
+# 16. Actual Laptop Geographic Coordinates (Cached every 2 hours)
+COORDS_FILE="/tmp/carto_coords.txt"
+if [ ! -f "$COORDS_FILE" ] || [ $(find "$COORDS_FILE" -mmin +120 2>/dev/null) ]; then
+    (
+        python3 -c '
+import json, urllib.request
+try:
+    req = urllib.request.Request("http://ip-api.com/json", headers={"User-Agent": "curl/8.0"})
+    with urllib.request.urlopen(req, timeout=2.5) as resp:
+        data = json.loads(resp.read().decode())
+        lat = data.get("lat", 23.0276)
+        lon = data.get("lon", 72.5871)
+        def to_dms(val, pos, neg):
+            d = int(abs(val))
+            rem = (abs(val) - d) * 60
+            m = int(rem)
+            s = int((rem - m) * 60)
+            hemi = pos if val >= 0 else neg
+            return "%02d°%02d′%02d″ %s" % (d, m, s, hemi)
+        coords = "%s · %s" % (to_dms(lat, "N", "S"), to_dms(lon, "E", "W"))
+        with open("/tmp/carto_coords.txt", "w") as f:
+            f.write(coords)
+except Exception:
+    pass
+'
+    ) >/dev/null 2>&1 &
+fi
+COORDS_TEXT=$(cat "$COORDS_FILE" 2>/dev/null || echo "23°01′39″ N · 72°35′13″ E")
+
+# 17. Screen Recording Status & Elapsed Time
+REC_ACTIVE=false
+REC_TIME="00:00"
+REC_PID=$(pgrep -x wf-recorder || pgrep -f gpu-screen-recorder || pgrep -x obs)
+if [ -n "$REC_PID" ]; then
+    REC_ACTIVE=true
+    REC_PID=$(echo "$REC_PID" | head -n1)
+    ELAPSED=$(ps -p "$REC_PID" -o etimes= 2>/dev/null | tr -d ' ')
+    if [ -n "$ELAPSED" ]; then
+        HOURS=$(( ELAPSED / 3600 ))
+        MIN=$(( (ELAPSED % 3600) / 60 ))
+        SEC=$(( ELAPSED % 60 ))
+        if [ "$HOURS" -gt 0 ]; then
+            REC_TIME=$(printf "%02d:%02d:%02d" $HOURS $MIN $SEC)
+        else
+            REC_TIME=$(printf "%02d:%02d" $MIN $SEC)
+        fi
+    fi
+fi
+
+# 18. System Uptime (Short format, e.g. "3h 48m")
+UPTIME_RAW=$(uptime -p 2>/dev/null | sed 's/^up //')
+UPTIME_SHORT=$(echo "$UPTIME_RAW" | sed -e 's/ hours\?,/h/' -e 's/ hour\?,/h/' -e 's/ minutes\?/m/' -e 's/ minute\?/m/' -e 's/ days\?,/d/' -e 's/ day\?,/d/' -e 's/ //g')
+[ -z "$UPTIME_SHORT" ] && UPTIME_SHORT="0m"
+
+# 19. Local IP Address
+LOCAL_IP=$(ip route get 1.1.1.1 2>/dev/null | awk '{print $7}' | head -n1)
+[ -z "$LOCAL_IP" ] && LOCAL_IP="127.0.0.1"
+
+# 20. Refresh Rate
+HZ="120Hz"
+if hyprctl monitors 2>/dev/null | grep -q "60.00Hz"; then
+    HZ="60Hz"
+fi
+
+# 21. Kernel Release
+KERNEL=$(uname -r | sed 's/-arch1-1/-arch/')
+[ -z "$KERNEL" ] && KERNEL="7.1.6-arch"
+
+echo "{\"vol\": $VOL, \"bright\": $BRIGHT, \"ram\": \"$RAM\", \"cpu\": \"$CPU%\", \"cputemp\": \"$CPU_TEMP\", \"gputemp\": \"$GPU_TEMP\", \"mic\": $MIC_ACTIVE, \"ssid\": \"$SSID\", \"bt\": \"$BT_NAME\", \"disk\": \"$DISK_FREE\", \"wall\": \"$WALL_PATH\", \"sink\": \"$SINK_LABEL\", \"sink_icon\": \"$SINK_ICON\", \"net_down\": \"$NET_DOWN\", \"net_up\": \"$NET_UP\", \"weather\": \"$WEATHER_TEXT\", \"nightlight\": $NIGHT_LIGHT, \"coords\": \"$COORDS_TEXT\", \"rec\": $REC_ACTIVE, \"rec_time\": \"$REC_TIME\", \"uptime\": \"$UPTIME_SHORT\", \"ip\": \"$LOCAL_IP\", \"hz\": \"$HZ\", \"kernel\": \"$KERNEL\"}"

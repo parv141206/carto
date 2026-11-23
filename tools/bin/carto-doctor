@@ -1,0 +1,219 @@
+#!/usr/bin/env bash
+# =============================================================================
+# carto-doctor — pre-flight check for presenting on a projector or smart board.
+#
+#   carto-doctor            run every check
+#   carto-doctor --fix      also start/repair anything safe to repair
+#
+# Checks the whole chain that has to work before you stand up in front of a
+# room: GPU wiring, connectors, Hyprland's view of them, the screen-sharing
+# portal, PipeWire, and audio routing. It never touches drivers or packages.
+# =============================================================================
+set -uo pipefail
+
+FIX=0
+[ "${1:-}" = "--fix" ] && FIX=1
+
+PASS=0; WARN=0; FAIL=0
+ok()   { printf '  \033[32m ok \033[0m %s\n' "$*"; PASS=$((PASS+1)); }
+warn() { printf '  \033[33mwarn\033[0m %s\n' "$*"; WARN=$((WARN+1)); }
+bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$*"; FAIL=$((FAIL+1)); }
+note() { printf '       %s\n' "$*"; }
+head_() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+printf '\n\033[1mCarto pre-flight — presenting on an external screen\033[0m\n'
+
+# --- 1. Session --------------------------------------------------------------
+head_ "1. Session"
+if [ "${XDG_SESSION_TYPE:-}" = "wayland" ]; then ok "Wayland session"; else bad "not a Wayland session (XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-unset})"; fi
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && have hyprctl && hyprctl version >/dev/null 2>&1; then
+    ok "Hyprland is running ($(hyprctl version 2>/dev/null | head -1 | awk '{print $2}'))"
+else
+    bad "Hyprland IPC not reachable — run this from inside your Hyprland session"
+fi
+if [ "${XDG_CURRENT_DESKTOP:-}" = "Hyprland" ]; then
+    ok "XDG_CURRENT_DESKTOP=Hyprland (the portal keys off this)"
+else
+    bad "XDG_CURRENT_DESKTOP is '${XDG_CURRENT_DESKTOP:-unset}', not Hyprland — screen sharing will pick the wrong portal"
+fi
+
+# --- 2. GPUs and connectors ---------------------------------------------------
+head_ "2. GPUs and video outputs"
+for c in /sys/class/drm/card*/device/driver; do
+    [ -e "$c" ] || continue
+    card="$(echo "$c" | cut -d/ -f5)"
+    drv="$(basename "$(readlink -f "$c")")"
+    ok "$card -> $drv"
+done
+
+ext_found=0
+while read -r name status card; do
+    [ -z "$name" ] && continue
+    case "$name" in
+        eDP*|LVDS*|DSI*) note "$name ($card) — built-in panel, $status" ;;
+        *)
+            if [ "$status" = "connected" ]; then
+                ok "$name ($card) — cable detected"
+                ext_found=1
+            else
+                note "$name ($card) — no cable"
+            fi
+            ;;
+    esac
+done < <(for f in /sys/class/drm/card*-*/status; do
+            [ -e "$f" ] || continue
+            d="${f%/status}"; base="${d##*/}"
+            printf '%s %s %s\n' "${base#*-}" "$(cat "$f" 2>/dev/null)" "${base%%-*}"
+         done)
+
+if [ "$ext_found" = "1" ]; then
+    ok "an external display is plugged in"
+else
+    warn "no external display plugged in right now (plug the HDMI lead in and re-run)"
+fi
+
+# --- 3. Does Hyprland see both GPUs? -----------------------------------------
+head_ "3. Hyprland DRM backend"
+LOG="$(ls -t /run/user/$(id -u)/hypr/*/hyprland.log 2>/dev/null | head -1)"
+if [ -n "$LOG" ]; then
+    gpus="$(grep -c 'Registered gpu' "$LOG" 2>/dev/null || echo 0)"
+    if [ "$gpus" -ge 2 ]; then
+        ok "Hyprland registered $gpus GPUs (external ports on the dGPU are reachable)"
+    elif [ "$gpus" = "1" ]; then
+        warn "Hyprland registered only 1 GPU"
+        note "If your HDMI port hangs off the discrete GPU it will not light up."
+        note "Check AQ_DRM_DEVICES is not pinning Hyprland to a single card."
+    else
+        warn "could not read GPU registration from the log"
+    fi
+    if grep -q 'AQ_DRM_DEVICES' "$LOG" 2>/dev/null; then
+        warn "AQ_DRM_DEVICES is set — make sure it lists every card you need"
+    fi
+else
+    warn "no Hyprland log found to inspect"
+fi
+
+if grep -rqs 'AQ_DRM_DEVICES' "$HOME/.config/hypr/hyprland.conf" 2>/dev/null; then
+    warn "AQ_DRM_DEVICES is set in hyprland.conf — if it names only the iGPU, HDMI on the dGPU will never appear"
+else
+    ok "no AQ_DRM_DEVICES pin in hyprland.conf (all cards are enumerated)"
+fi
+
+if grep -rqs 'monitor *= *,' "$HOME/.config/hypr/hyprland.conf" 2>/dev/null; then
+    ok "catch-all 'monitor = , preferred, auto, 1' rule present (new screens auto-enable)"
+else
+    warn "no catch-all monitor rule — a new screen may stay dark until you configure it"
+    note "Add to hyprland.conf:  monitor = , preferred, auto, 1"
+fi
+
+# --- 4. Current layout --------------------------------------------------------
+head_ "4. Current display layout"
+if have hyprctl; then
+    hyprctl -j monitors all 2>/dev/null | python3 -c '
+import json,sys
+try: mons=json.load(sys.stdin)
+except Exception: mons=[]
+if not mons:
+    print("       (hyprctl returned nothing)")
+for m in mons:
+    mirror=m.get("mirrorOf","none")
+    print("       %-12s %dx%d@%.0f at %d,%d scale %s%s%s" % (
+        m.get("name"), m.get("width",0), m.get("height",0), m.get("refreshRate",0),
+        m.get("x",0), m.get("y",0), m.get("scale",1),
+        "  [DISABLED]" if m.get("disabled") else "",
+        "  mirroring "+mirror if mirror not in ("none","") else ""))
+' 2>/dev/null
+fi
+
+# --- 5. Screen sharing --------------------------------------------------------
+head_ "5. Screen sharing (xdg-desktop-portal)"
+for svc in xdg-desktop-portal.service xdg-desktop-portal-hyprland.service; do
+    if systemctl --user is-active "$svc" >/dev/null 2>&1; then
+        ok "$svc running"
+    else
+        bad "$svc is NOT running"
+        if [ "$FIX" = "1" ]; then
+            systemctl --user start "$svc" && note "started $svc"
+        else
+            note "fix: systemctl --user start $svc"
+        fi
+    fi
+done
+
+if [ -f /usr/share/xdg-desktop-portal/portals/hyprland.portal ]; then
+    ok "hyprland portal backend installed"
+else
+    bad "xdg-desktop-portal-hyprland is not installed — screen sharing will not work"
+fi
+
+PORTAL_CONF=""
+for f in "$HOME/.config/xdg-desktop-portal/hyprland-portals.conf" \
+         "$HOME/.config/xdg-desktop-portal/portals.conf" \
+         /usr/share/xdg-desktop-portal/hyprland-portals.conf; do
+    [ -f "$f" ] && { PORTAL_CONF="$f"; break; }
+done
+if [ -n "$PORTAL_CONF" ] && grep -q 'hyprland' "$PORTAL_CONF" 2>/dev/null; then
+    ok "portal preference prefers hyprland ($PORTAL_CONF)"
+else
+    warn "no portal config preferring hyprland — the GNOME backend may answer instead"
+    note "fix: put 'default=hyprland;gtk' in ~/.config/xdg-desktop-portal/hyprland-portals.conf"
+fi
+
+if have busctl; then
+    srctypes="$(busctl --user get-property org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.ScreenCast AvailableSourceTypes 2>/dev/null | awk '{print $2}')"
+    if [ -n "$srctypes" ] && [ "$srctypes" != "0" ]; then
+        ok "ScreenCast portal is live (source types: $srctypes)"
+    else
+        bad "ScreenCast portal is not answering on the session bus"
+    fi
+fi
+
+# --- 6. PipeWire --------------------------------------------------------------
+head_ "6. PipeWire (carries the shared video and the audio)"
+for svc in pipewire.service wireplumber.service; do
+    if systemctl --user is-active "$svc" >/dev/null 2>&1; then
+        ok "$svc running"
+    else
+        bad "$svc is NOT running"
+        [ "$FIX" = "1" ] && systemctl --user start "$svc" && note "started $svc"
+    fi
+done
+
+# --- 7. Audio routing ---------------------------------------------------------
+head_ "7. Audio"
+if have wpctl; then
+    default_sink="$(wpctl status 2>/dev/null | sed -n '/Sinks:/,/^ *$/p' | grep '\*' | sed 's/^ *[│├─└ ]*//' | head -1)"
+    [ -n "$default_sink" ] && note "default sink: $default_sink"
+    if wpctl status 2>/dev/null | sed -n '/Sinks:/,/^ *$/p' | grep -qiE 'hdmi|displayport'; then
+        ok "an HDMI/DP audio sink exists (room speakers reachable)"
+        note "move audio there with: carto-display audio"
+    else
+        warn "no HDMI audio sink yet — it appears once the screen is plugged in"
+    fi
+else
+    warn "wpctl not found; cannot check audio routing"
+fi
+
+# --- 8. Helpers ---------------------------------------------------------------
+head_ "8. Carto helpers"
+for t in carto-display carto-shell; do
+    if have "$t"; then ok "$t on PATH"; else warn "$t not on PATH (run ./tools/install.sh)"; fi
+done
+if pgrep -f 'quickshell.*shell.qml' >/dev/null 2>&1; then
+    ok "the Carto shell is running"
+else
+    warn "the Carto shell is not running — carto-display still works without it"
+fi
+
+# --- Verdict ------------------------------------------------------------------
+printf '\n\033[1mResult: %d ok, %d warnings, %d failures\033[0m\n' "$PASS" "$WARN" "$FAIL"
+if [ "$FAIL" -gt 0 ]; then
+    printf '\033[31mFix the failures above before the talk.\033[0m\n\n'
+    exit 1
+fi
+if [ "$WARN" -gt 0 ]; then
+    printf '\033[33mUsable, but read the warnings.\033[0m\n\n'
+    exit 0
+fi
+printf '\033[32mAll clear.\033[0m\n\n'

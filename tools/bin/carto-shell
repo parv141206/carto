@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Launch the Carto shell. CARTO_ROOT is written by tools/install.sh; if this
+# script is run straight out of the repo, derive the root from its own path.
+if [ -z "${CARTO_ROOT:-}" ]; then
+    CARTO_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
+fi
+if [ ! -f "$CARTO_ROOT/shell/shell.qml" ]; then
+    echo "carto-shell: cannot find the Carto checkout (CARTO_ROOT=$CARTO_ROOT)" >&2
+    exit 1
+fi
+export CARTO_ROOT
+exec "$CARTO_ROOT/tools/run-quickshell.sh" -p "$CARTO_ROOT/shell/shell.qml" "$@"

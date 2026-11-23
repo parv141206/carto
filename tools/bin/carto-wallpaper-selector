@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+if [ -z "${CARTO_ROOT:-}" ]; then
+    CARTO_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
+fi
+exec "$CARTO_ROOT/tools/qs-wallpaper-picker/scripts/open_picker.sh" "$@"
