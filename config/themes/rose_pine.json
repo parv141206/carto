@@ -1,6 +1,6 @@
 {
   "id": "rose_pine",
-  "name": "Rosé Pine",
+  "name": "Ros\u00e9 Pine",
   "description": "All natural pine, foam teal, love crimson, warm gold & rose",
   "light": {
     "paperBase": "#faf4ed",
@@ -11,7 +11,6 @@
     "inkSecondary": "#797593",
     "inkMuted": "#9893a5",
     "gridLines": "#56949f",
-    "gridLineOpacity": 0.20,
     "accentBrass": "#ea9d34",
     "accentSecondary": "#d7827e",
     "accentAlert": "#b4637a",
@@ -27,7 +26,6 @@
     "inkSecondary": "#908caa",
     "inkMuted": "#6e6a86",
     "gridLines": "#9ccfd8",
-    "gridLineOpacity": 0.16,
     "accentBrass": "#f6c177",
     "accentSecondary": "#ebbcba",
     "accentAlert": "#eb6f92",

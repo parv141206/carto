@@ -1,79 +1,98 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls
 import Quickshell
-import Quickshell.Io
+import Quickshell.Hyprland
+import Quickshell.Services.UPower
 import ".."
 import "../widgets"
 
+// =============================================================================
+// POWER PROFILE DRAWER — power-profiles-daemon, read and written natively.
+//
+// The refresh-rate switch targets whichever output Hyprland actually reports
+// rather than a hardcoded connector name, and uses the rates from config.json.
+// =============================================================================
 CartoCard {
     id: powerProfilePanel
 
-    title: "Power & Performance"
-    subtitle: "Hardware Energy Profiles"
-    iconSymbol: "󰾆"
+    readonly property var profiles: {
+        var list = [{
+            "profile": PowerProfile.PowerSaver,
+            "label": "Power Saver",
+            "desc": "Quiet and cool • " + Theme.refreshRatePowerSave + "Hz",
+            "icon": "󰌪"
+        }, {
+            "profile": PowerProfile.Balanced,
+            "label": "Balanced",
+            "desc": "Dynamic scaling • " + Theme.refreshRateNormal + "Hz",
+            "icon": "󰾆"
+        }];
+        // Only offer Performance when the daemon actually supports it.
+        if (PowerProfiles.hasPerformanceProfile)
+            list.push({
+            "profile": PowerProfile.Performance,
+            "label": "Ultra Performance",
+            "desc": "Maximum clocks • " + Theme.refreshRateNormal + "Hz",
+            "icon": "󰓅"
+        });
 
-    property string activeProfile: "balanced"
+        return list;
+    }
 
-    Process {
-        id: profileChecker
-        command: ["powerprofilesctl", "get"]
-        running: true
-        stdout: SplitParser {
-            splitMarker: "\n"
-            onRead: function(line) {
-                var trimmed = line.trim();
-                if (trimmed.length > 0) {
-                    powerProfilePanel.activeProfile = trimmed;
-                }
-            }
-        }
+    // Output to drive. Prefer the focused monitor Hyprland reports.
+    readonly property string outputName: {
+        if (Theme.primaryOutput !== "")
+            return Theme.primaryOutput;
+
+        var mon = Hyprland.focusedMonitor;
+        return mon && mon.name ? mon.name : "";
     }
 
     function setProfile(profile) {
-        powerProfilePanel.activeProfile = profile;
-        Quickshell.execDetached(["powerprofilesctl", "set", profile]);
-        if (profile === "power-saver") {
-            Quickshell.execDetached(["hyprctl", "keyword", "monitor", "eDP-1,1920x1080@60.01,0x0,1"]);
-        } else {
-            Quickshell.execDetached(["hyprctl", "keyword", "monitor", "eDP-1,1920x1080@120.00,0x0,1"]);
-        }
-        profileChecker.running = true;
+        PowerProfiles.profile = profile;
+        applyRefreshRate(profile === PowerProfile.PowerSaver ? Theme.refreshRatePowerSave : Theme.refreshRateNormal);
     }
+
+    function applyRefreshRate(hz) {
+        if (outputName === "" || Theme.dryRun)
+            return ;
+
+        // "preferred" resolution keeps this correct on any panel.
+        Quickshell.execDetached(["hyprctl", "keyword", "monitor", outputName + ",preferred@" + hz + ",auto,1"]);
+    }
+
+    title: "Power & Performance"
+    subtitle: outputName !== "" ? ("Energy profiles • " + outputName) : "Energy profiles"
+    iconSymbol: "󰾆"
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 8
 
         Repeater {
-            model: [
-                { id: "performance", label: "Ultra Performance", desc: "Maximum CPU clock • 120Hz Smooth", icon: "󰓅" },
-                { id: "balanced", label: "Balanced", desc: "Default dynamic scaling • 120Hz", icon: "󰾆" },
-                { id: "power-saver", label: "Power Saver", desc: "Quiet & cool battery life • 60Hz", icon: "󰌪" }
-            ]
+            model: powerProfilePanel.profiles
 
             delegate: Rectangle {
+                id: profileRow
+
                 required property var modelData
-                required property int index
+
+                readonly property bool isCurrent: PowerProfiles.profile === modelData.profile
 
                 Layout.fillWidth: true
                 Layout.preferredHeight: 56
                 radius: 0
-
-                readonly property bool isCurrent: powerProfilePanel.activeProfile === modelData.id
-
                 color: isCurrent ? Theme.accentBrass : (optMouse.containsMouse ? Theme.selectionBg : Theme.paperBase)
                 border.color: Theme.frameBorder
                 border.width: 1
 
-                Behavior on color { ColorAnimation { duration: 120 } }
-
                 MouseArea {
                     id: optMouse
+
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: powerProfilePanel.setProfile(modelData.id)
+                    onClicked: powerProfilePanel.setProfile(profileRow.modelData.profile)
                 }
 
                 RowLayout {
@@ -83,10 +102,8 @@ CartoCard {
                     spacing: 12
 
                     Text {
-                        text: modelData.icon
-                        color: parent.parent.isCurrent
-                               ? (Theme.darkMode ? "#191613" : "#261C14")
-                               : Theme.inkPrimary
+                        text: profileRow.modelData.icon
+                        color: profileRow.isCurrent ? Theme.onAccent : Theme.inkPrimary
                         font.family: Theme.fontMono
                         font.pixelSize: 22
                     }
@@ -96,34 +113,67 @@ CartoCard {
                         spacing: 2
 
                         Text {
-                            text: modelData.label
-                            color: parent.parent.parent.isCurrent
-                                   ? (Theme.darkMode ? "#191613" : "#261C14")
-                                   : Theme.inkPrimary
+                            text: profileRow.modelData.label
+                            color: profileRow.isCurrent ? Theme.onAccent : Theme.inkPrimary
                             font.family: Theme.fontDisplay
                             font.pixelSize: 13
                             font.bold: true
                         }
 
                         Text {
-                            text: modelData.desc
-                            color: parent.parent.parent.isCurrent
-                                   ? (Theme.darkMode ? "#231F1A" : "#3C2E21")
-                                   : Theme.inkMuted
+                            text: profileRow.modelData.desc
+                            color: profileRow.isCurrent ? Theme.onAccentMuted : Theme.inkMuted
                             font.family: Theme.fontMono
                             font.pixelSize: 10
                         }
+
                     }
 
                     Text {
-                        text: parent.parent.isCurrent ? "󰄬" : ""
-                        color: Theme.darkMode ? "#191613" : "#261C14"
+                        text: profileRow.isCurrent ? "󰄬" : ""
+                        color: Theme.onAccent
                         font.family: Theme.fontMono
                         font.pixelSize: 16
                         font.bold: true
                     }
+
                 }
+
+                Behavior on color {
+                    ColorAnimation {
+                        duration: 120
+                    }
+
+                }
+
             }
+
         }
+
+        // Surface the reason when the daemon is throttling, instead of
+        // silently showing a profile that is not in force.
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            visible: PowerProfiles.degradationReason !== PerformanceDegradationReason.None
+            text: {
+                if (PowerProfiles.degradationReason === PerformanceDegradationReason.HighTemperature)
+                    return "⚠ Performance limited: high temperature.";
+
+                if (PowerProfiles.degradationReason === PerformanceDegradationReason.LapDetected)
+                    return "⚠ Performance limited: lap mode detected.";
+
+                return "";
+            }
+            color: Theme.accentAlert
+            font.family: Theme.fontMono
+            font.pixelSize: 10
+        }
+
+        Item {
+            Layout.fillHeight: true
+        }
+
     }
+
 }

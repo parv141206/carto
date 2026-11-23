@@ -1,83 +1,99 @@
 import QtQuick
 import ".."
 
+// =============================================================================
+// RULER TICKS — drafting calibration marks along a frame edge.
+//
+// The canvas derives its cell pitch from its OWN extent, so it is correct as
+// long as the caller sizes it to the inner viewport (screen minus the frame on
+// both ends of that axis). It does not read Theme.cellWidth/cellHeight, which
+// would silently drift if the canvas were inset differently.
+// =============================================================================
 Canvas {
     id: rulerCanvas
 
-    property string orientation: "horizontal" // "horizontal" or "vertical"
-    property string edge: "bottom" // "top", "bottom", "left", "right"
+    // "horizontal" or "vertical"
+    property string orientation: "horizontal"
+    // Which edge the ticks grow away from: "top", "bottom", "left", "right"
+    property string edge: "bottom"
+    property int majorLength: 9
+    property int midLength: 6
+    property int minorLength: 3
 
-    Connections {
-        target: Theme
-        function onInkSecondaryChanged() { rulerCanvas.requestPaint(); }
-        function onInkMutedChanged() { rulerCanvas.requestPaint(); }
-        function onDarkModeChanged() { rulerCanvas.requestPaint(); }
-        function onCellWidthChanged() { rulerCanvas.requestPaint(); }
-        function onCellHeightChanged() { rulerCanvas.requestPaint(); }
-        function onFrameThicknessChanged() { rulerCanvas.requestPaint(); }
-    }
+    readonly property int divisions: orientation === "horizontal" ? Theme.gridColumns : Theme.gridRows
+    readonly property real pitch: divisions > 0 ? ((orientation === "horizontal" ? width : height) / divisions) : 0
 
+    renderStrategy: Canvas.Cooperative
     onPaint: {
         var ctx = getContext("2d");
         ctx.clearRect(0, 0, width, height);
+        if (pitch <= 0)
+            return ;
 
+        var subDiv = Math.max(1, Theme.microSubdivisions);
+        var subPitch = pitch / subDiv;
+        var halfway = subDiv / 2;
         ctx.strokeStyle = Theme.inkSecondary;
-        var cellW = Theme.cellWidth;
-        var cellH = Theme.cellHeight;
-        var subDiv = Theme.microSubdivisions; // 4
-
-        ctx.lineWidth = 1.0;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-
         if (orientation === "horizontal") {
             var baseY = (edge === "bottom") ? height : 0;
-            var dir = (edge === "bottom") ? -1 : 1;
-            var cols = Theme.gridColumns; // 16
-            var subW = cellW / subDiv;
-
-            for (var c = 0; c <= cols; c++) {
-                var majorX = Math.round(c * cellW) + 0.5;
-
-                // Major tick aligned exactly with the grid line (pure vertical stroke '|')
+            var dirY = (edge === "bottom") ? -1 : 1;
+            for (var c = 0; c <= divisions; c++) {
+                // Major tick, exactly on a macro grid line.
+                var majorX = Math.round(c * pitch) + 0.5;
                 ctx.moveTo(majorX, baseY);
-                ctx.lineTo(majorX, baseY + (dir * 9));
+                ctx.lineTo(majorX, baseY + (dirY * majorLength));
+                if (c === divisions)
+                    continue;
 
-                // Sub-ticks between major ticks (aligned with micro-grid lines)
-                if (c < cols) {
-                    for (var s = 1; s < subDiv; s++) {
-                        var subX = Math.round((c * cellW) + (s * subW)) + 0.5;
-                        var tickH = (s === 2) ? 6 : 3;
-                        ctx.moveTo(subX, baseY);
-                        ctx.lineTo(subX, baseY + (dir * tickH));
-                    }
+                // Micro ticks, on the micro-grid lines.
+                for (var s = 1; s < subDiv; s++) {
+                    var subX = Math.round((c * pitch) + (s * subPitch)) + 0.5;
+                    var len = (s === halfway) ? midLength : minorLength;
+                    ctx.moveTo(subX, baseY);
+                    ctx.lineTo(subX, baseY + (dirY * len));
                 }
             }
-            ctx.stroke();
-
-        } else { // vertical
+        } else {
             var baseX = (edge === "right") ? width : 0;
-            var vdir = (edge === "right") ? -1 : 1;
-            var rows = Theme.gridRows; // 9
-            var subH = cellH / subDiv;
-
-            for (var r = 0; r <= rows; r++) {
-                var majorY = Math.round(r * cellH) + 0.5;
-
-                // Major tick aligned exactly with the grid line (pure horizontal stroke '-')
+            var dirX = (edge === "right") ? -1 : 1;
+            for (var r = 0; r <= divisions; r++) {
+                var majorY = Math.round(r * pitch) + 0.5;
                 ctx.moveTo(baseX, majorY);
-                ctx.lineTo(baseX + (vdir * 9), majorY);
+                ctx.lineTo(baseX + (dirX * majorLength), majorY);
+                if (r === divisions)
+                    continue;
 
-                // Sub-ticks
-                if (r < rows) {
-                    for (var sr = 1; sr < subDiv; sr++) {
-                        var subY = Math.round((r * cellH) + (sr * subH)) + 0.5;
-                        var vTickLen = (sr === 2) ? 6 : 3;
-                        ctx.moveTo(baseX, subY);
-                        ctx.lineTo(baseX + (vdir * vTickLen), subY);
-                    }
+                for (var sr = 1; sr < subDiv; sr++) {
+                    var subY = Math.round((r * pitch) + (sr * subPitch)) + 0.5;
+                    var vlen = (sr === halfway) ? midLength : minorLength;
+                    ctx.moveTo(baseX, subY);
+                    ctx.lineTo(baseX + (dirX * vlen), subY);
                 }
             }
-            ctx.stroke();
         }
+        ctx.stroke();
     }
+
+    Connections {
+        function onInkSecondaryChanged() {
+            rulerCanvas.requestPaint();
+        }
+
+        function onMicroSubdivisionsChanged() {
+            rulerCanvas.requestPaint();
+        }
+
+        function onGridColumnsChanged() {
+            rulerCanvas.requestPaint();
+        }
+
+        function onGridRowsChanged() {
+            rulerCanvas.requestPaint();
+        }
+
+        target: Theme
+    }
+
 }

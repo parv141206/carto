@@ -21,8 +21,20 @@ The aesthetic concept is a **Cartographer's / Navigator's Drafting Table**:
 ### Hardware Specifications
 - **Display**: Primary panel is **1920 × 1080** @ **120 Hz** (supports dynamic refresh rate scaling for power-saving modes).
 - **Dual GPU Hybrid Configuration**:
-  - **iGPU**: Intel Raptor Lake-S UHD Graphics (`i915` kernel driver).
-  - **dGPU**: NVIDIA GeForce RTX 3050 Laptop GPU (`nvidia` proprietary driver).
+  - **iGPU**: Intel Raptor Lake-S UHD Graphics (`i915` kernel driver) — `card2`.
+  - **dGPU**: NVIDIA GeForce RTX 3050 Laptop GPU (`nvidia` proprietary driver) — `card1`.
+- **Video output wiring** (verified from `/sys/class/drm`):
+  | Connector | Card | Driver | Notes |
+  | :--- | :--- | :--- | :--- |
+  | `eDP-1` | card2 | i915 | Built-in 1920x1080@120 panel |
+  | `DP-1` | card2 | i915 | USB-C DisplayPort alt mode |
+  | `HDMI-A-1` | **card1** | **nvidia** | **The physical HDMI port** |
+
+  The HDMI port hangs off the **discrete GPU**. Hyprland must therefore
+  enumerate BOTH DRM devices for external output to work at all. It does so by
+  default (`nvidia_drm modeset=1` is set in `/etc/modprobe.d/nvidia.conf`).
+  **Never set `AQ_DRM_DEVICES` to the iGPU alone** — that silently kills HDMI.
+  See `PRESENTING.md` and run `carto-doctor` to verify.
 
 ### ⚠️ STRICT NON-NEGOTIABLE HARDWARE RULES ⚠️
 1. **DO NOT TOUCH, REINSTALL, OR RECONFIGURE NVIDIA DRIVERS OR PACKAGES**:
@@ -110,23 +122,39 @@ Every theme created for Carto (e.g., Theme A: Antique Nautical, Theme B: Enginee
 ## 6. Project Structure Overview
 
 ```
-/home/parv/projects/carto/
-├── plan.png                  # Original user architectural sketch
+carto/
 ├── AGENTS.md                 # Agent alignment, rules, hardware limits (this file)
 ├── DESIGN_SPEC.md            # Comprehensive UI/UX & technical specification
-├── config/                   # Default configuration templates
-│   ├── config.default.json   # Base configuration (x, a, b, fonts, themes)
-│   └── themes/               # Theme definition files (light & dark for each)
-│       ├── nautical.json     # Antique Maritime (Light & Dark)
-│       ├── blueprint.json    # Engineering Blueprint (Light & Dark)
-│       └── grimoire.json     # Alchemist Grimoire (Light & Dark)
+├── PRESENTING.md             # Projector / smart board runbook and fallbacks
+├── plan.png                  # Original user architectural sketch
+├── config/
+│   ├── config.default.json   # Seed config copied to ~/.config/carto/config.json
+│   └── themes/               # SINGLE SOURCE OF TRUTH for all palettes
+│       ├── index.json        # Ordered list of theme ids
+│       └── <id>.json         # One file per theme, each with light + dark
 ├── shell/                    # Quickshell Qt6/QML implementation
 │   ├── shell.qml             # Root entrypoint
+│   ├── selftest.qml          # Headless sanity check (see tools/selftest.sh)
+│   ├── qmldir                # Registers the Theme/Themes/Notifications singletons
+│   ├── Theme.qml             # Live state: geometry, active palette, telemetry
+│   ├── Themes.qml            # Loads + serves config/themes/*.json
+│   ├── Notifications.qml     # Owns the freedesktop notification server
+│   ├── Displays.qml          # External outputs, hotplug, presentation mode
+│   ├── BackgroundCanvas.qml  # Paper, wallpaper, procedural chart grid
 │   ├── frame/                # The 4-sided frame & 4 cornerstones
-│   ├── panels/               # Grid-following flyout drawers (WiFi, BT, etc.)
-│   ├── widgets/              # Reusable UI widgets (sliders, toggles, tickers)
-│   └── shaders/              # Custom noise/parchment GLSL shaders
-└── settings/                 # Master Settings GUI application
+│   ├── panels/               # Grid-following flyout drawers (GridDrawer + each panel)
+│   ├── settings/             # Master settings modal and its category pages
+│   ├── map/                  # Realtime vector world map wallpaper
+│   ├── widgets/              # Reusable UI widgets (CartoCard, TactileIcon)
+│   └── assets/               # Bundled fonts, parchment textures, map data
+└── tools/
+    ├── install.sh            # Installs helpers + seeds config ( --check to audit )
+    ├── selftest.sh           # Runs shell/selftest.qml with side effects disabled
+    ├── run-quickshell.sh     # Launches the vendored quickshell build
+    ├── bin/                  # carto-* helper scripts (symlinked to ~/.local/bin)
+    │   ├── carto-display     #   display control that works without the shell
+    │   └── carto-doctor      #   pre-flight check before presenting
+    └── usr/                  # Local vendored Qt + quickshell build (gitignored)
 ```
 
 ---
@@ -137,4 +165,22 @@ When invoked on this project:
 1. **Never alter hardware drivers or packages (especially NVIDIA).**
 2. **Consult `AGENTS.md` and `DESIGN_SPEC.md` before generating or modifying any code.**
 3. **Maintain strict compliance with the $a \times b$ grid and thickness $x$ math.**
-4. **Always test QML syntax and shell components in an isolated test environment without disrupting the user's active GNOME session.**
+   - Grid cells span the **inner** viewport ($W - 2x$ by $H - 2x$), never the full screen.
+   - Drawer geometry belongs in `shell/panels/GridDrawer.qml`; panels declare cells, not pixels.
+4. **Never hardcode a palette.** All colors come from `config/themes/*.json` via the
+   `Themes` singleton. Use palette tokens (`Theme.inkPrimary`, `Theme.onAccent`, ...)
+   rather than literal hex values.
+5. **Never hardcode `/home/<user>` paths.** Use `Theme.homeDir`, `Theme.localBin`,
+   `Theme.wallpaperDir` or `Quickshell.shellDir`.
+6. **Run `./tools/selftest.sh` after any change.** It loads every singleton and
+   component headlessly, checks that each theme has complete light and dark
+   palettes, and asserts that every drawer snaps to whole grid cells inside the
+   frame. It sets `CARTO_NO_SIDE_EFFECTS=1`, so it never writes config, rewrites
+   GTK themes or calls `hyprctl`.
+7. **Prefer the native Quickshell services** (`Quickshell.Networking`,
+   `Quickshell.Bluetooth`, `Quickshell.Services.Pipewire`, `.Mpris`, `.UPower`,
+   `.Notifications`, `DesktopEntries`) over shelling out to `nmcli`, `bluetoothctl`,
+   `wpctl` or `powerprofilesctl` and parsing text.
+8. **Never ship placeholder data as if it were live.** A panel with no real backing
+   must say so, not display invented networks, devices or progress.
+9. **Always test QML syntax and shell components in an isolated test environment without disrupting the user's active GNOME session.**

@@ -1,7 +1,7 @@
 {
   "id": "surveyor",
   "name": "Topographic Surveyor",
-  "description": "Field Cartography & Contour Elevation Vellum",
+  "description": "Field-book vellum, contour elevation sepia & transit brass",
   "light": {
     "paperBase": "#EAE6D8",
     "paperSecondary": "#DCD6C4",
@@ -11,7 +11,6 @@
     "inkSecondary": "#4C4435",
     "inkMuted": "#776D5B",
     "gridLines": "#4C4435",
-    "gridLineOpacity": 0.22,
     "accentBrass": "#B48226",
     "accentSecondary": "#3A553D",
     "accentAlert": "#943434",
@@ -27,7 +26,6 @@
     "inkSecondary": "#94A18E",
     "inkMuted": "#667361",
     "gridLines": "#D2D8CB",
-    "gridLineOpacity": 0.18,
     "accentBrass": "#C6983A",
     "accentSecondary": "#4E6E52",
     "accentAlert": "#A84242",

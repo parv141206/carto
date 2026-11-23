@@ -1,2 +1,5 @@
 singleton Theme 1.0 Theme.qml
+singleton Themes 1.0 Themes.qml
+singleton Notifications 1.0 Notifications.qml
+singleton Displays 1.0 Displays.qml
 BackgroundCanvas 1.0 BackgroundCanvas.qml

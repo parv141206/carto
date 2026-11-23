@@ -1,7 +1,7 @@
 {
   "id": "grimoire",
   "name": "Alchemist Grimoire",
-  "description": "Medieval Scorched Calfskin Folio with Gold Leaf",
+  "description": "Scorched calfskin folio, raw soot ink & gold leaf",
   "light": {
     "paperBase": "#F2EBE0",
     "paperSecondary": "#E4D9C9",
@@ -11,7 +11,6 @@
     "inkSecondary": "#5E4636",
     "inkMuted": "#8A6E59",
     "gridLines": "#5E4636",
-    "gridLineOpacity": 0.22,
     "accentBrass": "#B88424",
     "accentSecondary": "#523B56",
     "accentAlert": "#8A2323",
@@ -27,7 +26,6 @@
     "inkSecondary": "#A4927E",
     "inkMuted": "#736454",
     "gridLines": "#DCD0BD",
-    "gridLineOpacity": 0.16,
     "accentBrass": "#CC9F36",
     "accentSecondary": "#7E5C77",
     "accentAlert": "#A83636",

@@ -1,7 +1,7 @@
 {
   "id": "charcoal",
   "name": "Charcoal & Carbon",
-  "description": "Deep obsidian graphite & dark charcoal drafting table with warm brass and bone accents",
+  "description": "Deep obsidian graphite & dark charcoal paper, bone chalk rulings & burnished brass",
   "light": {
     "paperBase": "#EAEBEE",
     "paperSecondary": "#DCDEE2",
@@ -11,7 +11,6 @@
     "inkSecondary": "#454850",
     "inkMuted": "#757984",
     "gridLines": "#454850",
-    "gridLineOpacity": 0.18,
     "accentBrass": "#B38228",
     "accentSecondary": "#344B5E",
     "accentAlert": "#9E2A2B",
@@ -27,7 +26,6 @@
     "inkSecondary": "#9CA0AB",
     "inkMuted": "#5B606D",
     "gridLines": "#525763",
-    "gridLineOpacity": 0.15,
     "accentBrass": "#E5B85C",
     "accentSecondary": "#53738F",
     "accentAlert": "#D44C4C",

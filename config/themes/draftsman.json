@@ -1,7 +1,7 @@
 {
   "id": "draftsman",
   "name": "Patent Draftsman",
-  "description": "19th-Century Technical Drawing Linen & Mechanical Bronze",
+  "description": "Technical drawing linen, walnut ruling ink, mechanical bronze",
   "light": {
     "paperBase": "#EFE8DC",
     "paperSecondary": "#E1D7C6",
@@ -11,7 +11,6 @@
     "inkSecondary": "#574433",
     "inkMuted": "#826D59",
     "gridLines": "#574433",
-    "gridLineOpacity": 0.22,
     "accentBrass": "#B27D2C",
     "accentSecondary": "#4B443B",
     "accentAlert": "#943030",
@@ -27,7 +26,6 @@
     "inkSecondary": "#A49480",
     "inkMuted": "#736453",
     "gridLines": "#E2D6C5",
-    "gridLineOpacity": 0.17,
     "accentBrass": "#C69038",
     "accentSecondary": "#6D6357",
     "accentAlert": "#A83C3C",

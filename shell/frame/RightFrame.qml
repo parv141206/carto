@@ -6,11 +6,23 @@ import ".."
 import "."
 import "../widgets"
 
+// =============================================================================
+// RIGHT FRAME — connectivity, network speed, utilities.
+//
+// Tick-aligned content lives inside `innerStrip`, which spans exactly the inner
+// viewport (screen height minus the frame at top and bottom), so the ruler and
+// every control line up with the chart grid.
+// =============================================================================
 PanelWindow {
     id: rightWindow
 
+    readonly property real cellH: Theme.gridRows > 0 ? (innerStrip.height / Theme.gridRows) : 0
+    readonly property real microH: cellH / Math.max(1, Theme.microSubdivisions)
+
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.exclusiveZone: Theme.frameThickness
+    implicitWidth: Theme.frameThickness
+    color: Theme.frameBase
 
     anchors {
         right: true
@@ -18,15 +30,11 @@ PanelWindow {
         bottom: true
     }
 
-    implicitWidth: Theme.frameThickness
-    color: Theme.frameBase
-
-    // Minimal fine paper texture overlay
     Image {
         anchors.fill: parent
         source: Theme.texturePath
         fillMode: Image.Tile
-        opacity: Theme.darkMode ? 0.50 : 0.45
+        opacity: Theme.darkMode ? 0.5 : 0.45
     }
 
     Rectangle {
@@ -36,31 +44,51 @@ PanelWindow {
         border.width: 1
     }
 
-    // Ruler calibration ticks along the left boundary
-    RulerTicks {
+    Item {
+        id: innerStrip
+
         anchors {
             top: parent.top
             bottom: parent.bottom
             left: parent.left
+            right: parent.right
+            topMargin: Theme.frameThickness
+            bottomMargin: Theme.frameThickness
         }
-        width: 12
-        orientation: "vertical"
-        edge: "left"
-    }
 
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 8
+        // Ruler ticks along the inner (left) boundary of the right frame.
+        RulerTicks {
+            width: 12
+            orientation: "vertical"
+            edge: "left"
 
-        // ================= TOP: CONNECTIVITY (RULER TICK ALIGNED) =================
-        ColumnLayout {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: Math.round((Theme.cellHeight / Theme.microSubdivisions) - 13)
-            spacing: 6
+            anchors {
+                top: parent.top
+                bottom: parent.bottom
+                left: parent.left
+            }
 
-            // WiFi Group (Icon + Rotated SSID)
+        }
+
+        // ================= TOP: CONNECTIVITY ================================
+        // Tick-aligned from the top. Each group claims a whole number of
+        // micro-grid ticks, so the taller rotated labels stay in register too.
+        TickColumn {
+            anchorEdge: "top"
+            startTick: 1
+            pitch: rightWindow.microH
+            totalTicks: Theme.gridRows * Math.max(1, Theme.microSubdivisions)
+
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: parent.top
+                bottom: parent.bottom
+            }
+
+            // Wi-Fi: icon + rotated SSID
             ColumnLayout {
-                Layout.alignment: Qt.AlignHCenter
+                width: 32
                 spacing: 2
 
                 TactileIcon {
@@ -72,11 +100,11 @@ PanelWindow {
                     onClicked: Theme.toggleDrawer("wifi")
                 }
 
-                // Rotated WiFi SSID Name
                 Item {
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 68
                     Layout.alignment: Qt.AlignHCenter
+                    visible: Theme.systemSsid !== ""
 
                     Text {
                         anchors.centerIn: parent
@@ -97,12 +125,14 @@ PanelWindow {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: Theme.toggleDrawer("wifi")
                     }
+
                 }
+
             }
 
-            // Bluetooth Group (Icon + Rotated Device Name)
+            // Bluetooth: icon + rotated device name
             ColumnLayout {
-                Layout.alignment: Qt.AlignHCenter
+                width: 32
                 spacing: 2
 
                 TactileIcon {
@@ -114,11 +144,11 @@ PanelWindow {
                     onClicked: Theme.toggleDrawer("bluetooth")
                 }
 
-                // Rotated Bluetooth Name
                 Item {
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 68
                     Layout.alignment: Qt.AlignHCenter
+                    visible: Theme.systemBt !== ""
 
                     Text {
                         anchors.centerIn: parent
@@ -139,16 +169,16 @@ PanelWindow {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: Theme.toggleDrawer("bluetooth")
                     }
+
                 }
+
             }
 
-            // ================= REAL-TIME NETWORK SPEED (ROTATED 90°) =================
+            // ================= REAL-TIME NETWORK SPEED =====================
             ColumnLayout {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: 4
+                width: 32
                 spacing: 6
 
-                // Download (Rotated 90°)
                 Item {
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 46
@@ -165,6 +195,7 @@ PanelWindow {
                             font.family: Theme.fontMono
                             font.pixelSize: 11
                         }
+
                         Text {
                             text: Theme.systemNetDown
                             color: Theme.inkPrimary
@@ -172,10 +203,11 @@ PanelWindow {
                             font.pixelSize: 10
                             font.bold: true
                         }
+
                     }
+
                 }
 
-                // Upload (Rotated 90°)
                 Item {
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 46
@@ -192,6 +224,7 @@ PanelWindow {
                             font.family: Theme.fontMono
                             font.pixelSize: 11
                         }
+
                         Text {
                             text: Theme.systemNetUp
                             color: Theme.inkPrimary
@@ -199,77 +232,109 @@ PanelWindow {
                             font.pixelSize: 10
                             font.bold: true
                         }
+
                     }
+
                 }
+
             }
+
         }
 
-        Item { Layout.fillHeight: true } // Spacer
+        // ================= BOTTOM: UTILITIES ================================
+        // Tick-aligned: every seal centres on its own micro-grid tick instead
+        // of drifting away from the ruler on a fixed spacing.
+        TickColumn {
+            anchorEdge: "bottom"
+            pitch: rightWindow.microH
+            totalTicks: Theme.gridRows * Math.max(1, Theme.microSubdivisions)
 
-        // ================= BOTTOM: UTILITIES (EXACT RULER TICK ALIGNED) =================
-        ColumnLayout {
-            Layout.alignment: Qt.AlignHCenter
-            Layout.bottomMargin: Math.round((Theme.cellHeight / Theme.microSubdivisions) - 13)
-            spacing: Math.max(1, Math.round((Theme.cellHeight / Theme.microSubdivisions) - 26))
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: parent.top
+                bottom: parent.bottom
+            }
 
-            // Clipboard Manager
+            // Displays / projector control. Highlighted whenever an external
+            // screen is plugged in, so it is obvious where to go.
             TactileIcon {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
+                width: 26
+                height: 26
+                implicitHeight: 26
+                iconSize: 18
+                iconSymbol: Displays.externalConnected ? "󰍺" : "󰍹"
+                isActive: Theme.activeDrawer === "displays" || Displays.presentationMode
+                onClicked: Theme.toggleDrawer("displays")
+            }
+
+            // Notification centre
+            TactileIcon {
+                width: 26
+                height: 26
+                implicitHeight: 26
+                iconSize: 18
+                iconSymbol: Theme.doNotDisturb ? "󰂛" : "󰂚"
+                isActive: Theme.activeDrawer === "notifications"
+                onClicked: Theme.toggleDrawer("notifications")
+                onRightClicked: Theme.doNotDisturb = !Theme.doNotDisturb
+            }
+
+            // Clipboard manager
+            TactileIcon {
+                width: 26
+                height: 26
+                implicitHeight: 26
                 iconSize: 18
                 iconSymbol: "󰅍"
-                onClicked: Quickshell.execDetached(["bash", "-c", "cliphist list | rofi -dmenu -p '󰅍 Clipboard' -theme ~/.config/rofi/carto.rasi | cliphist decode | wl-copy"])
+                onClicked: Theme.launchClipboard()
             }
 
-            // Screenshot (Region)
+            // Screenshot (region)
             TactileIcon {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
+                width: 26
+                height: 26
+                implicitHeight: 26
                 iconSize: 18
                 iconSymbol: "󰄀"
-                onClicked: Quickshell.execDetached(["/home/parv/.local/bin/carto-screenshot", "region"])
+                onClicked: Theme.runTool("carto-screenshot", ["region"])
             }
 
-            // Screen Recording (Pulses or Highlights when Active)
+            // Screen recording
             TactileIcon {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
+                width: 26
+                height: 26
+                implicitHeight: 26
                 iconSize: 18
                 iconSymbol: "󰕧"
                 isActive: Theme.screenRecordingActive
-                onClicked: Quickshell.execDetached(["/home/parv/.local/bin/carto-record"])
+                onClicked: Theme.runTool("carto-record", [])
             }
 
-            // Power Profile & Refresh Rate Panel
+            // Power profile & refresh rate
             TactileIcon {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
+                width: 26
+                height: 26
+                implicitHeight: 26
                 iconSize: 18
                 iconSymbol: "󰾆"
                 isActive: Theme.activeDrawer === "powerprofile"
                 onClicked: Theme.toggleDrawer("powerprofile")
             }
 
-            // Night Light / Warm Drafting Filter Toggle (hyprsunset 3800K)
+            // Night light (hyprsunset)
             TactileIcon {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
+                width: 26
+                height: 26
+                implicitHeight: 26
                 iconSize: 18
                 iconSymbol: Theme.nightLightActive ? "󰛨" : "󰚥"
                 isActive: Theme.nightLightActive
-                onClicked: Quickshell.execDetached(["/home/parv/.local/bin/carto-nightlight-toggle"])
+                onClicked: Theme.runTool("carto-nightlight-toggle", [])
             }
 
-            // Do Not Disturb (DND)
-            TactileIcon {
-                Layout.preferredWidth: 26
-                Layout.preferredHeight: 26
-                iconSize: 18
-                iconSymbol: "󰂛"
-                onClicked: {
-                    console.log("Toggle DND");
-                }
-            }
         }
+
     }
+
 }

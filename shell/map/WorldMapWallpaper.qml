@@ -1170,7 +1170,7 @@ Item {
                     height: 22
                     implicitWidth: termTxt.implicitWidth + 10
                     radius: 2
-                    color: termMouse.containsMouse ? (Theme.darkMode ? "#2a241e" : "#e6d7b5") : (mapRoot.showTerminator ? "rgba(200, 155, 60, 0.15)" : "transparent")
+                    color: termMouse.containsMouse ? Theme.selectionBg : (mapRoot.showTerminator ? "rgba(200, 155, 60, 0.15)" : "transparent")
                     border.color: mapRoot.showTerminator ? Theme.accentBrass : "transparent"
                     border.width: 1
 
@@ -1211,7 +1211,7 @@ Item {
                     height: 22
                     implicitWidth: gridTxt.implicitWidth + 10
                     radius: 2
-                    color: gridMouse.containsMouse ? (Theme.darkMode ? "#2a241e" : "#e6d7b5") : (mapRoot.showGraticule ? "rgba(200, 155, 60, 0.15)" : "transparent")
+                    color: gridMouse.containsMouse ? Theme.selectionBg : (mapRoot.showGraticule ? "rgba(200, 155, 60, 0.15)" : "transparent")
                     border.color: mapRoot.showGraticule ? Theme.accentBrass : "transparent"
                     border.width: 1
 

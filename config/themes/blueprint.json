@@ -1,7 +1,7 @@
 {
   "id": "blueprint",
-  "name": "Architectural Cyanotype Blueprint",
-  "description": "Authentic Prussian Blue Cyanotype Drafting Linen",
+  "name": "Architectural Blueprint",
+  "description": "Authentic Prussian blue drafting linen, chalk bone ink",
   "light": {
     "paperBase": "#E8EEF3",
     "paperSecondary": "#DBE5EC",
@@ -11,7 +11,6 @@
     "inkSecondary": "#2C4A6B",
     "inkMuted": "#5A7799",
     "gridLines": "#2C4A6B",
-    "gridLineOpacity": 0.24,
     "accentBrass": "#B07026",
     "accentSecondary": "#20496E",
     "accentAlert": "#9E3838",
@@ -27,7 +26,6 @@
     "inkSecondary": "#8FAFCF",
     "inkMuted": "#5B7B9E",
     "gridLines": "#8FAFCF",
-    "gridLineOpacity": 0.20,
     "accentBrass": "#C88E38",
     "accentSecondary": "#628CB5",
     "accentAlert": "#B04848",

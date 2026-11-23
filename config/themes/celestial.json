@@ -1,7 +1,7 @@
 {
   "id": "celestial",
   "name": "Celestial Star Atlas",
-  "description": "Astronomical Chart Vellum & Gilded Midnight Rulings",
+  "description": "Astral midnight velvet, starlight chalk rulings, gilded brass",
   "light": {
     "paperBase": "#EDE7DE",
     "paperSecondary": "#E0D7CB",
@@ -11,7 +11,6 @@
     "inkSecondary": "#3B485E",
     "inkMuted": "#687791",
     "gridLines": "#3B485E",
-    "gridLineOpacity": 0.22,
     "accentBrass": "#B8882E",
     "accentSecondary": "#2A3E59",
     "accentAlert": "#963838",
@@ -27,7 +26,6 @@
     "inkSecondary": "#8D9CB6",
     "inkMuted": "#5A6982",
     "gridLines": "#8D9CB6",
-    "gridLineOpacity": 0.18,
     "accentBrass": "#DEAA3A",
     "accentSecondary": "#52688A",
     "accentAlert": "#B04545",

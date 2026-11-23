@@ -2,19 +2,53 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
-import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import Quickshell.Services.UPower
+import Quickshell.Wayland
 import ".."
 import "."
 import "../widgets"
 
+// =============================================================================
+// TOP FRAME — launcher seal, volume & brightness, telemetry, power seal.
+// =============================================================================
 PanelWindow {
     id: topWindow
 
+    // Volume is read straight from PipeWire rather than polled, so the slider
+    // tracks the system instantly and dragging spawns no processes.
+    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var sinkAudio: sink ? sink.audio : null
+    readonly property real currentVolume: sinkAudio ? Math.max(0, Math.min(1, sinkAudio.volume)) : 0
+    readonly property bool muted: sinkAudio ? sinkAudio.muted : false
+
+    property real currentBrightness: 1
+    // Pending brightness write, flushed by brightnessTimer.
+    property real pendingBrightness: -1
+    property string liveCpu: ""
+    property string liveRam: ""
+    property bool liveMicActive: false
+
+    function setVolume(pct) {
+        if (sinkAudio) {
+            sinkAudio.muted = false;
+            sinkAudio.volume = Math.max(0, Math.min(1, pct));
+        }
+    }
+
+    // Coalesce brightness writes: dragging must not spawn brightnessctl per pixel.
+    function setBrightness(pct) {
+        currentBrightness = Math.max(0.05, Math.min(1, pct));
+        pendingBrightness = currentBrightness;
+        if (!brightnessTimer.running)
+            brightnessTimer.start();
+
+    }
+
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.exclusiveZone: Theme.frameThickness
+    implicitHeight: Theme.frameThickness
+    color: Theme.frameBase
 
     anchors {
         top: true
@@ -22,15 +56,147 @@ PanelWindow {
         right: true
     }
 
-    implicitHeight: Theme.frameThickness
-    color: Theme.frameBase
+    // Keep the PipeWire sink node bound so its volume stays live.
+    PwObjectTracker {
+        objects: topWindow.sink ? [topWindow.sink] : []
+    }
 
-    // Minimal fine paper texture overlay
+    Timer {
+        id: brightnessTimer
+
+        interval: 60
+        repeat: false
+        onTriggered: {
+            if (topWindow.pendingBrightness >= 0) {
+                Quickshell.execDetached(["brightnessctl", "set", Math.round(topWindow.pendingBrightness * 100) + "%"]);
+                topWindow.pendingBrightness = -1;
+            }
+        }
+    }
+
+    // ================= SYSTEM TELEMETRY FEED ================================
+    Process {
+        id: statsProcess
+
+        command: [Theme.localBin + "/carto-system-monitor"]
+        running: false
+        // If the monitor dies, back off instead of respawning every 2s forever.
+        onExited: function(exitCode) {
+            if (exitCode !== 0)
+                monitorRetry.interval = Math.min(60000, monitorRetry.interval * 2);
+            else
+                monitorRetry.interval = 2000;
+            monitorRetry.restart();
+        }
+
+        stdout: SplitParser {
+            splitMarker: "\n"
+            onRead: function(line) {
+                var trimmed = line.trim();
+                if (!trimmed)
+                    return ;
+
+                var data;
+                try {
+                    data = JSON.parse(trimmed);
+                } catch (e) {
+                    return ;
+                }
+                if (data.bright !== undefined && topWindow.pendingBrightness < 0)
+                    topWindow.currentBrightness = Math.max(0, Math.min(1, data.bright));
+
+                if (data.cpu !== undefined)
+                    topWindow.liveCpu = data.cpu;
+
+                if (data.ram !== undefined)
+                    topWindow.liveRam = data.ram;
+
+                if (data.mic !== undefined)
+                    topWindow.liveMicActive = data.mic;
+
+                if (data.cputemp !== undefined)
+                    Theme.systemCpuTemp = data.cputemp;
+
+                if (data.gputemp !== undefined)
+                    Theme.systemGpuTemp = data.gputemp;
+
+                if (data.ssid !== undefined)
+                    Theme.systemSsid = data.ssid;
+
+                if (data.bt !== undefined)
+                    Theme.systemBt = data.bt;
+
+                if (data.disk !== undefined)
+                    Theme.systemDisk = data.disk;
+
+                if (data.sink !== undefined)
+                    Theme.systemAudioSink = data.sink;
+
+                if (data.sink_icon !== undefined)
+                    Theme.systemAudioSinkIcon = data.sink_icon;
+
+                if (data.net_down !== undefined)
+                    Theme.systemNetDown = data.net_down;
+
+                if (data.net_up !== undefined)
+                    Theme.systemNetUp = data.net_up;
+
+                if (data.weather !== undefined)
+                    Theme.systemWeather = data.weather;
+
+                if (data.nightlight !== undefined)
+                    Theme.nightLightActive = data.nightlight;
+
+                if (data.coords !== undefined)
+                    Theme.systemCoords = data.coords;
+
+                if (data.rec !== undefined)
+                    Theme.screenRecordingActive = data.rec;
+
+                if (data.rec_time !== undefined)
+                    Theme.screenRecordingTime = data.rec_time;
+
+                if (data.uptime !== undefined)
+                    Theme.systemUptime = data.uptime;
+
+                if (data.ip !== undefined)
+                    Theme.systemLocalIp = data.ip;
+
+                if (data.hz !== undefined)
+                    Theme.systemRefreshRate = data.hz;
+
+                if (data.kernel !== undefined)
+                    Theme.systemKernel = data.kernel;
+
+                if (data.wall !== undefined && data.wall !== "" && data.wall !== Theme.wallpaperPath)
+                    Theme.wallpaperPath = data.wall;
+
+            }
+        }
+
+    }
+
+    Timer {
+        id: monitorRetry
+
+        interval: 2000
+        repeat: false
+        running: true
+        triggeredOnStart: false
+        onTriggered: {
+            if (!statsProcess.running)
+                statsProcess.running = true;
+
+        }
+    }
+
+    Component.onCompleted: statsProcess.running = true
+
     Image {
         anchors.fill: parent
         source: Theme.texturePath
         fillMode: Image.Tile
-        opacity: Theme.darkMode ? 0.50 : 0.45
+        opacity: Theme.darkMode ? 0.5 : 0.45
     }
 
     Rectangle {
@@ -40,8 +206,12 @@ PanelWindow {
         border.width: 1
     }
 
-    // Ruler calibration ticks along the bottom boundary
+    // Ruler ticks along the inner (bottom) boundary, spanning the viewport.
     RulerTicks {
+        height: 12
+        orientation: "horizontal"
+        edge: "bottom"
+
         anchors {
             left: parent.left
             right: parent.right
@@ -49,98 +219,28 @@ PanelWindow {
             leftMargin: Theme.frameThickness
             rightMargin: Theme.frameThickness
         }
-        height: 12
-        orientation: "horizontal"
-        edge: "bottom"
+
     }
 
-    // ================= LITERAL CENTER: DATE/TIME (ALIGNED WITH PHYSICAL WEBCAM AT X = SCREEN_WIDTH / 2) =================
-    RowLayout {
+    // ================= LITERAL CENTRE: DATE / TIME ==========================
+    Text {
+        id: clockText
+
         anchors.centerIn: parent
         z: 20
-        spacing: 8
+        color: Theme.inkPrimary
+        font.family: Theme.fontTitle
+        font.pixelSize: 13
+        font.bold: true
 
-        Text {
-            id: clockText
-            color: Theme.inkPrimary
-            font.family: Theme.fontTitle
-            font.pixelSize: 13
-            font.bold: true
-
-            Timer {
-                interval: 1000
-                running: true
-                repeat: true
-                triggeredOnStart: true
-                onTriggered: {
-                    var d = new Date();
-                    clockText.text = Qt.formatDateTime(d, "hh:mm:ss AP  •  ddd dd MMM");
-                }
-            }
+        Timer {
+            interval: 1000
+            running: true
+            repeat: true
+            triggeredOnStart: true
+            onTriggered: clockText.text = Qt.formatDateTime(new Date(), "hh:mm:ss AP  •  ddd dd MMM")
         }
-    }
 
-    // Top Bar Live System Stats & Sliders State
-    property real currentVolume: 0.50
-    property real currentBrightness: 1.00
-    property string liveCpu: "10%"
-    property string liveCpuTemp: "50°C"
-    property string liveGpuTemp: "48°C"
-    property string liveRam: "4.0G"
-    property bool liveMicActive: false
-
-    Process {
-        id: statsProcess
-        command: ["/home/parv/.local/bin/carto-system-monitor"]
-        running: false
-        stdout: SplitParser {
-            splitMarker: "\n"
-            onRead: function(line) {
-                var trimmed = line.trim();
-                if (!trimmed) return;
-                try {
-                    var data = JSON.parse(trimmed);
-                    if (data.vol !== undefined) topWindow.currentVolume = Math.max(0.0, Math.min(1.0, data.vol));
-                    if (data.bright !== undefined) topWindow.currentBrightness = Math.max(0.0, Math.min(1.0, data.bright));
-                    if (data.cpu !== undefined) topWindow.liveCpu = data.cpu;
-                    if (data.cputemp !== undefined) topWindow.liveCpuTemp = data.cputemp;
-                    if (data.gputemp !== undefined) topWindow.liveGpuTemp = data.gputemp;
-                    if (data.ram !== undefined) topWindow.liveRam = data.ram;
-                    if (data.mic !== undefined) topWindow.liveMicActive = data.mic;
-                    if (data.ssid !== undefined) Theme.systemSsid = data.ssid;
-                    if (data.bt !== undefined) Theme.systemBt = data.bt;
-                    if (data.disk !== undefined) Theme.systemDisk = data.disk;
-                    if (data.sink !== undefined) Theme.systemAudioSink = data.sink;
-                    if (data.sink_icon !== undefined) Theme.systemAudioSinkIcon = data.sink_icon;
-                    if (data.net_down !== undefined) Theme.systemNetDown = data.net_down;
-                    if (data.net_up !== undefined) Theme.systemNetUp = data.net_up;
-                    if (data.weather !== undefined) Theme.systemWeather = data.weather;
-                    if (data.nightlight !== undefined) Theme.nightLightActive = data.nightlight;
-                    if (data.coords !== undefined) Theme.systemCoords = data.coords;
-                    if (data.rec !== undefined) Theme.screenRecordingActive = data.rec;
-                    if (data.rec_time !== undefined) Theme.screenRecordingTime = data.rec_time;
-                    if (data.uptime !== undefined) Theme.systemUptime = data.uptime;
-                    if (data.ip !== undefined) Theme.systemLocalIp = data.ip;
-                    if (data.hz !== undefined) Theme.systemRefreshRate = data.hz;
-                    if (data.kernel !== undefined) Theme.systemKernel = data.kernel;
-                    if (data.wall !== undefined && data.wall !== "" && data.wall !== Theme.wallpaperPath) {
-                        Theme.wallpaperPath = data.wall;
-                    }
-                } catch(e) {}
-            }
-        }
-    }
-
-    Timer {
-        interval: 2000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!statsProcess.running) {
-                statsProcess.running = true;
-            }
-        }
     }
 
     RowLayout {
@@ -148,35 +248,50 @@ PanelWindow {
         spacing: 0
 
         // ================= TOP-LEFT CORNERSTONE: ARCH SEAL =================
+        // Left click opens the in-shell launcher; right click falls back to rofi.
         TactileIcon {
             Layout.preferredWidth: Theme.frameThickness
             Layout.preferredHeight: Theme.frameThickness
             isCorner: true
             iconSize: 24
             iconSymbol: "󰣇"
-            onClicked: Quickshell.execDetached(["rofi", "-show", "drun", "-theme", "/home/parv/.config/rofi/carto.rasi"])
+            isActive: Theme.activeDrawer === "launcher"
+            onClicked: Theme.toggleDrawer("launcher")
+            onRightClicked: Theme.launchRofi()
         }
 
-        // ================= INLINE VOLUME & BRIGHTNESS SLIDERS =================
+        // ================= VOLUME & BRIGHTNESS SLIDERS =====================
         RowLayout {
             Layout.leftMargin: 12
             Layout.alignment: Qt.AlignVCenter
+            Layout.maximumWidth: Math.max(0, (topWindow.width / 2) - clockText.width / 2 - Theme.frameThickness - 24)
             spacing: 14
 
-            // Volume Inline Slider
+            // --- Volume ---
             RowLayout {
                 spacing: 7
 
                 Text {
-                    text: topWindow.currentVolume === 0 ? "󰝟" : (topWindow.currentVolume < 0.3 ? "󰕿" : (topWindow.currentVolume < 0.7 ? "󰖀" : "󰕾"))
-                    color: Theme.accentBrass
+                    text: topWindow.muted || topWindow.currentVolume === 0 ? "󰝟" : (topWindow.currentVolume < 0.3 ? "󰕿" : (topWindow.currentVolume < 0.7 ? "󰖀" : "󰕾"))
+                    color: topWindow.muted ? Theme.inkMuted : Theme.accentBrass
                     font.family: Theme.fontMono
                     font.pixelSize: 17
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (topWindow.sinkAudio)
+                                topWindow.sinkAudio.muted = !topWindow.sinkAudio.muted;
+
+                        }
+                    }
+
                 }
 
-                // Tactile Volume Slider Groove
                 Rectangle {
                     id: volSliderTrack
+
                     Layout.preferredWidth: 64
                     Layout.preferredHeight: 6
                     radius: 0
@@ -184,17 +299,15 @@ PanelWindow {
                     border.color: Theme.frameBorder
                     border.width: 1
 
-                    // Filled Bar
                     Rectangle {
                         anchors.left: parent.left
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
                         width: parent.width * topWindow.currentVolume
                         radius: 0
-                        color: Theme.accentBrass
+                        color: topWindow.muted ? Theme.inkMuted : Theme.accentBrass
                     }
 
-                    // Draggable Pip
                     Rectangle {
                         x: Math.max(0, Math.min(volSliderTrack.width - 6, (volSliderTrack.width * topWindow.currentVolume) - 3))
                         anchors.verticalCenter: parent.verticalCenter
@@ -211,17 +324,19 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         preventStealing: true
-
-                        function updateVol(mouse) {
-                            var pct = Math.max(0.0, Math.min(1.0, mouse.x / volSliderTrack.width));
-                            topWindow.currentVolume = pct;
-                            // Update system volume via pipewire/wpctl
-                            Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", Math.round(pct * 100) + "%"]);
+                        onPressed: function(mouse) {
+                            topWindow.setVolume(mouse.x / volSliderTrack.width);
                         }
+                        onPositionChanged: function(mouse) {
+                            if (pressed)
+                                topWindow.setVolume(mouse.x / volSliderTrack.width);
 
-                        onPressed: updateVol(mouse)
-                        onPositionChanged: if (pressed) updateVol(mouse)
+                        }
+                        onWheel: function(wheel) {
+                            topWindow.setVolume(topWindow.currentVolume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05));
+                        }
                     }
+
                 }
 
                 Text {
@@ -232,22 +347,29 @@ PanelWindow {
                     font.bold: true
                 }
 
-                // Audio Sink Badge
+                // Audio sink badge
                 RowLayout {
                     spacing: 4
+                    visible: Theme.systemAudioSink !== ""
+
                     Text {
                         text: Theme.systemAudioSinkIcon
                         color: Theme.accentBrass
                         font.family: Theme.fontMono
                         font.pixelSize: 15
                     }
+
                     Text {
+                        Layout.maximumWidth: 110
+                        elide: Text.ElideRight
                         text: Theme.systemAudioSink
                         color: Theme.inkSecondary
                         font.family: Theme.fontMono
                         font.pixelSize: 11
                     }
+
                 }
+
             }
 
             Rectangle {
@@ -257,7 +379,7 @@ PanelWindow {
                 opacity: 0.5
             }
 
-            // Brightness Inline Slider
+            // --- Brightness ---
             RowLayout {
                 spacing: 7
 
@@ -268,9 +390,9 @@ PanelWindow {
                     font.pixelSize: 17
                 }
 
-                // Tactile Brightness Slider Groove
                 Rectangle {
                     id: brightSliderTrack
+
                     Layout.preferredWidth: 64
                     Layout.preferredHeight: 6
                     radius: 0
@@ -278,7 +400,6 @@ PanelWindow {
                     border.color: Theme.frameBorder
                     border.width: 1
 
-                    // Filled Bar
                     Rectangle {
                         anchors.left: parent.left
                         anchors.top: parent.top
@@ -288,7 +409,6 @@ PanelWindow {
                         color: Theme.accentBrass
                     }
 
-                    // Draggable Pip
                     Rectangle {
                         x: Math.max(0, Math.min(brightSliderTrack.width - 6, (brightSliderTrack.width * topWindow.currentBrightness) - 3))
                         anchors.verticalCenter: parent.verticalCenter
@@ -305,16 +425,19 @@ PanelWindow {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         preventStealing: true
-
-                        function updateBright(mouse) {
-                            var pct = Math.max(0.05, Math.min(1.0, mouse.x / brightSliderTrack.width));
-                            topWindow.currentBrightness = pct;
-                            Quickshell.execDetached(["brightnessctl", "set", Math.round(pct * 100) + "%"]);
+                        onPressed: function(mouse) {
+                            topWindow.setBrightness(mouse.x / brightSliderTrack.width);
                         }
+                        onPositionChanged: function(mouse) {
+                            if (pressed)
+                                topWindow.setBrightness(mouse.x / brightSliderTrack.width);
 
-                        onPressed: updateBright(mouse)
-                        onPositionChanged: if (pressed) updateBright(mouse)
+                        }
+                        onWheel: function(wheel) {
+                            topWindow.setBrightness(topWindow.currentBrightness + (wheel.angleDelta.y > 0 ? 0.05 : -0.05));
+                        }
                     }
+
                 }
 
                 Text {
@@ -324,66 +447,73 @@ PanelWindow {
                     font.pixelSize: 11
                     font.bold: true
                 }
+
             }
+
         }
 
-        Item { Layout.fillWidth: true } // Center Spacer
+        Item {
+            Layout.fillWidth: true
+        }
 
-        // ================= STATS & PRIVACY INDICATOR (MONOCHROMATIC) =================
+        // ================= TELEMETRY & PRIVACY INDICATORS ==================
         RowLayout {
             Layout.rightMargin: 12
             Layout.alignment: Qt.AlignVCenter
             spacing: 12
 
-            // Screen Recording Live Banner & Timer
-            Item {
+            // Screen recording banner
+            RowLayout {
+                spacing: 6
                 visible: Theme.screenRecordingActive
-                Layout.preferredWidth: recLayout.implicitWidth
-                Layout.preferredHeight: 24
 
-                RowLayout {
-                    id: recLayout
-                    anchors.centerIn: parent
-                    spacing: 6
+                Rectangle {
+                    width: 9
+                    height: 9
+                    radius: 4.5
+                    color: Theme.accentAlert
 
-                    Rectangle {
-                        width: 9
-                        height: 9
-                        radius: 4.5
-                        color: Theme.accentAlert
-                        SequentialAnimation on opacity {
-                            loops: Animation.Infinite
-                            PropertyAnimation { from: 0.2; to: 1.0; duration: 500; easing.type: Easing.InOutQuad }
-                            PropertyAnimation { from: 1.0; to: 0.2; duration: 500; easing.type: Easing.InOutQuad }
+                    SequentialAnimation on opacity {
+                        running: Theme.screenRecordingActive
+                        loops: Animation.Infinite
+
+                        PropertyAnimation {
+                            from: 0.2
+                            to: 1
+                            duration: 500
+                            easing.type: Easing.InOutQuad
                         }
+
+                        PropertyAnimation {
+                            from: 1
+                            to: 0.2
+                            duration: 500
+                            easing.type: Easing.InOutQuad
+                        }
+
                     }
 
-                    Text {
-                        text: "REC " + Theme.screenRecordingTime
-                        color: Theme.accentAlert
-                        font.family: Theme.fontMono
-                        font.pixelSize: 12
-                        font.bold: true
-                        font.letterSpacing: 1
+                }
+
+                Text {
+                    text: "REC " + Theme.screenRecordingTime
+                    color: Theme.accentAlert
+                    font.family: Theme.fontMono
+                    font.pixelSize: 12
+                    font.bold: true
+                    font.letterSpacing: 1
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Theme.runTool("carto-record", [])
                     }
+
                 }
 
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Quickshell.execDetached(["/home/parv/.local/bin/carto-record"])
-                }
             }
 
-            Rectangle {
-                visible: Theme.screenRecordingActive
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: 14
-                color: Theme.accentAlert
-                opacity: 0.6
-            }
-
-            // Camera / Mic Privacy Indicator (Only visible when mic is actively recording!)
+            // Microphone privacy indicator
             RowLayout {
                 spacing: 6
                 visible: topWindow.liveMicActive
@@ -393,12 +523,29 @@ PanelWindow {
                     height: 8
                     radius: 0
                     color: Theme.accentAlert
+
                     SequentialAnimation on opacity {
+                        running: topWindow.liveMicActive
                         loops: Animation.Infinite
-                        PropertyAnimation { from: 0.3; to: 1.0; duration: 900; easing.type: Easing.InOutQuad }
-                        PropertyAnimation { from: 1.0; to: 0.3; duration: 900; easing.type: Easing.InOutQuad }
+
+                        PropertyAnimation {
+                            from: 0.3
+                            to: 1
+                            duration: 900
+                            easing.type: Easing.InOutQuad
+                        }
+
+                        PropertyAnimation {
+                            from: 1
+                            to: 0.3
+                            duration: 900
+                            easing.type: Easing.InOutQuad
+                        }
+
                     }
+
                 }
+
                 Text {
                     text: "MIC REC"
                     color: Theme.accentAlert
@@ -406,56 +553,55 @@ PanelWindow {
                     font.pixelSize: 10
                     font.bold: true
                 }
+
             }
 
-            Rectangle {
-                visible: topWindow.liveMicActive
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: 14
-                color: Theme.frameBorder
-                opacity: 0.5
-            }
-
-            // Group 1: Storage & Memory Telemetry
+            // Storage & memory
             RowLayout {
                 spacing: 10
 
-                // Storage (Disk)
                 RowLayout {
                     spacing: 4
+                    visible: Theme.systemDisk !== ""
+
                     Text {
                         text: "󰋊"
                         color: Theme.accentBrass
                         font.family: Theme.fontMono
                         font.pixelSize: 16
                     }
+
                     Text {
-                        text: Theme.systemDisk !== "" ? Theme.systemDisk : "7.4G"
+                        text: Theme.systemDisk
                         color: Theme.inkPrimary
                         font.family: Theme.fontMono
                         font.pixelSize: 12
                     }
+
                 }
 
-                // RAM
                 RowLayout {
                     spacing: 4
+                    visible: topWindow.liveRam !== ""
+
                     Text {
                         text: "󰍛"
                         color: Theme.accentBrass
                         font.family: Theme.fontMono
                         font.pixelSize: 16
                     }
+
                     Text {
                         text: topWindow.liveRam
                         color: Theme.inkPrimary
                         font.family: Theme.fontMono
                         font.pixelSize: 12
                     }
+
                 }
+
             }
 
-            // Divider 1
             Rectangle {
                 Layout.preferredWidth: 1
                 Layout.preferredHeight: 14
@@ -463,46 +609,52 @@ PanelWindow {
                 opacity: 0.4
             }
 
-            // Group 2: Compute & Thermals Telemetry
+            // Compute & thermals
             RowLayout {
                 spacing: 10
 
-                // CPU & CPU Temp
                 RowLayout {
                     spacing: 5
+                    visible: topWindow.liveCpu !== ""
+
                     Text {
                         text: "󰻠"
                         color: Theme.accentBrass
                         font.family: Theme.fontMono
                         font.pixelSize: 16
                     }
+
                     Text {
-                        text: topWindow.liveCpu + " " + topWindow.liveCpuTemp
+                        text: topWindow.liveCpu + (Theme.systemCpuTemp !== "" ? (" " + Theme.systemCpuTemp) : "")
                         color: Theme.inkPrimary
                         font.family: Theme.fontMono
                         font.pixelSize: 12
                     }
+
                 }
 
-                // GPU Temp
                 RowLayout {
                     spacing: 5
+                    visible: Theme.systemGpuTemp !== ""
+
                     Text {
                         text: "󰢮"
                         color: Theme.accentBrass
                         font.family: Theme.fontMono
                         font.pixelSize: 16
                     }
+
                     Text {
-                        text: topWindow.liveGpuTemp
+                        text: Theme.systemGpuTemp
                         color: Theme.inkPrimary
                         font.family: Theme.fontMono
                         font.pixelSize: 12
                     }
+
                 }
+
             }
 
-            // Divider 2
             Rectangle {
                 Layout.preferredWidth: 1
                 Layout.preferredHeight: 14
@@ -510,28 +662,48 @@ PanelWindow {
                 opacity: 0.4
             }
 
-            // Group 3: Battery & Power
+            // Battery
             RowLayout {
                 spacing: 4
+
+                readonly property var battery: UPower.displayDevice
+                readonly property bool hasBattery: battery && battery.ready && battery.isLaptopBattery
+                // Prefer the energy ratio: it is unambiguous. `percentage` is
+                // reported as 0..1 by some backends and 0..100 by others, and
+                // guessing from its magnitude misreads a battery at 1%.
+                readonly property int percent: {
+                    if (!hasBattery)
+                        return -1;
+
+                    if (battery.energyCapacity > 0)
+                        return Math.round(Math.max(0, Math.min(1, battery.energy / battery.energyCapacity)) * 100);
+
+                    var p = battery.percentage;
+                    return Math.round(p <= 1 ? p * 100 : p);
+                }
+
+                visible: hasBattery
+
                 Text {
-                    text: (UPower.displayDevice && UPower.displayDevice.charging) ? "󰂄" : "󰁹"
-                    color: Theme.accentBrass
+                    text: (parent.battery && parent.battery.state === UPowerDeviceState.Charging) ? "󰂄" : "󰁹"
+                    color: parent.percent >= 0 && parent.percent <= 15 ? Theme.accentAlert : Theme.accentBrass
                     font.family: Theme.fontMono
                     font.pixelSize: 18
                 }
+
                 Text {
-                    text: (UPower.displayDevice && UPower.displayDevice.ready)
-                          ? Math.round(UPower.displayDevice.percentage * 100) + "%"
-                          : "100%"
+                    text: parent.percent + "%"
                     color: Theme.inkPrimary
                     font.family: Theme.fontMono
                     font.pixelSize: 12
                     font.bold: true
                 }
+
             }
+
         }
 
-        // ================= TOP-RIGHT CORNERSTONE: POWER SEAL =================
+        // ================= TOP-RIGHT CORNERSTONE: POWER SEAL ===============
         TactileIcon {
             Layout.preferredWidth: Theme.frameThickness
             Layout.preferredHeight: Theme.frameThickness
@@ -541,5 +713,7 @@ PanelWindow {
             isActive: Theme.activeDrawer === "power"
             onClicked: Theme.toggleDrawer("power")
         }
+
     }
+
 }

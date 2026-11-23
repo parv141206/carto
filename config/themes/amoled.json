@@ -1,7 +1,7 @@
 {
   "id": "amoled",
   "name": "AMOLED Void",
-  "description": "True pure pitch-black AMOLED table with high-contrast starlight bone & sharp metallic accents",
+  "description": "Pure pitch-black AMOLED table, starlight white ink & vibrant precision accents",
   "light": {
     "paperBase": "#FFFFFF",
     "paperSecondary": "#F4F5F7",
@@ -11,7 +11,6 @@
     "inkSecondary": "#404044",
     "inkMuted": "#707076",
     "gridLines": "#303035",
-    "gridLineOpacity": 0.16,
     "accentBrass": "#B38228",
     "accentSecondary": "#2563EB",
     "accentAlert": "#DC2626",
@@ -27,7 +26,6 @@
     "inkSecondary": "#A6A6AC",
     "inkMuted": "#585860",
     "gridLines": "#3A3A42",
-    "gridLineOpacity": 0.18,
     "accentBrass": "#F59E0B",
     "accentSecondary": "#38BDF8",
     "accentAlert": "#EF4444",
