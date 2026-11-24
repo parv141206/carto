@@ -49,7 +49,7 @@ Column {
         wrapMode: Text.WordWrap
         color: Theme.grey
         px: 12
-        text: "super+shift+f · bar slides away, hovering its edge brings it back. the gap stays, so windows do not move."
+        text: "super+shift+f · bar slides away and windows take its space back. hovering the edge floats it over them. window gaps are untouched."
     }
 
     Item { width: 1; height: 8 }

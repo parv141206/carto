@@ -30,12 +30,15 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "glyph-bar"
 
-    // Carto fork: peek mode. The window and its exclusive zone are untouched,
-    // so nothing reflows and the gap stays exactly as it was -- only the
-    // visible pill slides out. The strip is still the bar's own surface, so
-    // hovering anywhere along that edge brings it back.
+    // Carto fork: peek mode. The bar stops reserving its strip, so windows
+    // take that space back; window gaps are untouched. The pill slides out and
+    // comes back on hover, floating over the windows rather than pushing them.
+    //
+    // The exclusion follows peekMode and NOT the hover: tying it to the hover
+    // would reflow every window each time the pointer brushed the edge.
     readonly property bool peekMode: Rules.store.ext && Rules.store.barPeek
     readonly property bool away: peekMode && !edge.hovered
+    exclusionMode: peekMode ? ExclusionMode.Ignore : ExclusionMode.Auto
 
     readonly property int active: Hyprland.focusedWorkspace?.id ?? 0
     // шесть точек, больше — если занят или открыт дальний
