@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import qs
 import qs.components
 import qs.settings
@@ -21,6 +23,36 @@ Column {
 
     function push() { Theme.apply(); }
 
+    // The palette, as hex, for the custom border swatches. Same colours the
+    // rest of the shell draws with, so a custom border still belongs.
+    // deduped: accent and red are the same Nothing red in most palettes, and
+    // two identical chips just look like a mistake
+    readonly property var swatches: [
+        "#" + Theme.hex(Theme.bg), "#" + Theme.hex(Theme.s1), "#" + Theme.hex(Theme.s2),
+        "#" + Theme.hex(Theme.s3), "#" + Theme.hex(Theme.mute), "#" + Theme.hex(Theme.grey),
+        "#" + Theme.hex(Theme.fg), "#" + Theme.hex(Theme.accent), "#" + Theme.hex(Theme.red)
+    ].filter((h, i, a) => a.indexOf(h) === i)
+
+    // Anything outside the palette: hyprpicker returns the hex of whatever is
+    // under the cursor. -b is required, not cosmetic: without it the output is
+    // colourised with ANSI escapes and never matches the hex test below.
+    // -q keeps its logs off stdout, -z drops the zoom lens.
+    property string pickTarget: ""
+    Process {
+        id: eyedropper
+        command: ["hyprpicker", "-f", "hex", "-b", "-q", "-z"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const hex = (text || "").trim();
+                if (!/^#[0-9a-fA-F]{6}$/.test(hex) || !root.pickTarget) return;
+                if (root.pickTarget === "active") root.r.borderActive = hex;
+                else root.r.borderInactive = hex;
+                root.push();
+            }
+        }
+    }
+    function eyedrop(which) { root.pickTarget = which; eyedropper.running = false; eyedropper.running = true; }
+
     Row {
         spacing: 24
         Pick {
@@ -31,6 +63,25 @@ Column {
         }
         Toggle { width: 190; text: "blur xray";   on: root.r.blurXray;   onFlip: { root.r.blurXray = !root.r.blurXray; root.push(); } }
         Toggle { width: 190; text: "blur popups"; on: root.r.blurPopups; onFlip: { root.r.blurPopups = !root.r.blurPopups; root.push(); } }
+    }
+
+    // only custom borders use these
+    Hue {
+        visible: root.r.borderMode === 2
+        label: "focused"
+        opts: root.swatches
+        cur: root.r.borderActive
+        onPicked: hex => { root.r.borderActive = hex; root.push(); }
+        onPickScreen: root.eyedrop("active")
+    }
+
+    Hue {
+        visible: root.r.borderMode === 2
+        label: "unfocused"
+        opts: root.swatches
+        cur: root.r.borderInactive
+        onPicked: hex => { root.r.borderInactive = hex; root.push(); }
+        onPickScreen: root.eyedrop("inactive")
     }
 
     Row {
