@@ -39,6 +39,10 @@ hl.monitor({ output = "eDP-1", mode = "1920x1080@120.00", position = "0x0", scal
 -- Glyph's own hardcoded bind, so it is left alone rather than bound twice.
 hl.bind("SUPER + W", hl.dsp.global("shell:wall"))
 
+-- Hide the bar and reveal it by hovering its edge. Not fullscreen: the
+-- window keeps its exclusive zone, so nothing reflows and the gap stays.
+hl.bind("SUPER + SHIFT + F", hl.dsp.global("shell:barPeek"))
+
 -- Split toggle (SUPER + S, freed from Glyph's special workspace)
 hl.bind("SUPER + S", hl.dsp.layout("togglesplit"))
 

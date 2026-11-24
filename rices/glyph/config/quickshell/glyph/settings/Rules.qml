@@ -115,6 +115,7 @@ Singleton {
 
             // Layout
             property int gapsWs: 15
+            property bool barPeek: false          // bar hides, hovering the edge reveals it
 
             // Motion
             property int animSpeed: 100           // % of base speed

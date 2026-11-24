@@ -30,6 +30,13 @@ PanelWindow {
     color: "transparent"
     WlrLayershell.namespace: "glyph-bar"
 
+    // Carto fork: peek mode. The window and its exclusive zone are untouched,
+    // so nothing reflows and the gap stays exactly as it was -- only the
+    // visible pill slides out. The strip is still the bar's own surface, so
+    // hovering anywhere along that edge brings it back.
+    readonly property bool peekMode: Rules.store.ext && Rules.store.barPeek
+    readonly property bool away: peekMode && !edge.hovered
+
     readonly property int active: Hyprland.focusedWorkspace?.id ?? 0
     // шесть точек, больше — если занят или открыт дальний
     readonly property int count: Math.min(10, Math.max(6, active, ...Hyprland.workspaces.values.filter(w => w.toplevels.values.length).map(w => w.id)))
@@ -43,10 +50,15 @@ PanelWindow {
     SystemClock { id: clock; precision: SystemClock.Minutes }
 
     Stage {
+        HoverHandler { id: edge }
+
         Rectangle {
             id: pill
-            x: 14 // от краёв экрана
-            y: 14
+            // off-screen along whichever edge the bar lives on
+            x: root.vert && root.away ? -(width + 28) : 14 // от краёв экрана
+            y: !root.vert && root.away ? -(height + 28) : 14
+            Behavior on x { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+            Behavior on y { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
             width: root.vert ? 64 : parent.width - 28
             height: root.vert ? parent.height - 28 : 64
             radius: Theme.corner(32)

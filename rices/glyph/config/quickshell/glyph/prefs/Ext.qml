@@ -34,6 +34,24 @@ Column {
             : "off: everything below is ignored and hyprland runs glyph's own values."
     }
 
+    Toggle {
+        width: 300
+        text: "bar peek"
+        on: root.r.barPeek
+        enabled: root.r.ext
+        opacity: root.r.ext ? 1 : 0.35
+        onFlip: root.r.barPeek = !root.r.barPeek
+        Behavior on opacity { NumberAnimation { duration: Theme.t; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.glide } }
+    }
+
+    Lb {
+        width: 620
+        wrapMode: Text.WordWrap
+        color: Theme.grey
+        px: 12
+        text: "super+shift+f · bar slides away, hovering its edge brings it back. the gap stays, so windows do not move."
+    }
+
     Item { width: 1; height: 8 }
 
     Pick {
