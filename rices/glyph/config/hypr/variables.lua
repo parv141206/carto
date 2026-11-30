@@ -18,6 +18,10 @@ return {
     -- Shell
     rice                       = rice,
     lockCmd                    = rice .. " lock", -- лок текущего шелла; второй не запускает
+    -- Carto fork: replaces a lock client that is drawn but wedged (it can happen
+    -- after a resume). Plain lockCmd sees the old process and bails, so the
+    -- restore keybind needs this one. The screen stays locked across the swap.
+    relockCmd                  = rice .. " relock",
 
     -- Apps
     terminal                   = "kitty", -- не -1: общий процесс, сломав GL после сна (AMD и Intel), белил все новые окна до перезагрузки (#12); цена — ~230 мс вместо ~20

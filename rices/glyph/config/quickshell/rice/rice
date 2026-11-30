@@ -6,6 +6,7 @@
 #   rice restart|kill   restart it (and reload hypr) / stop it
 #   rice switch <name>  stop the current one, reset hypr to its own config, start another
 #   rice lock           lock screen of the current shell (keybind, hypridle, power menu)
+#   rice relock         replace a wedged lock client with a fresh one
 q=$HOME/.config/quickshell
 state=${XDG_STATE_HOME:-$HOME/.local/state}/rice
 cur=$(cat "$state/shell" 2>/dev/null)
@@ -72,6 +73,10 @@ stop() {
     kill -9 $pids 2>/dev/null
 }
 
+# Carto fork: matches a running lock client whichever script started it -
+# Glyph execs qs, Carto's switcher execs /usr/bin/quickshell.
+LOCKPAT='^(/usr/bin/)?(quickshell|qs) .*lock[.]qml'
+
 case $1 in
     "") echo "$cur" ;;
     list) for f in "$q"/*/rice.json; do basename "$(dirname "$f")"; done ;;
@@ -86,6 +91,19 @@ case $1 in
         hyprctl reload >/dev/null # снять вид прошлого шелла: новый накладывает свой поверх конфига hypr
         term "$2"
         exec qs -p "$q/$2" -d ;;
-    lock) pgrep -f '^qs .*/lock[.]qml' >/dev/null || exec qs -p "$q/$cur/lock.qml" ;;
-    *) sed -n '2,8s/^# //p' "$0"; exit 1 ;;
+    lock) pgrep -f "$LOCKPAT" >/dev/null || exec qs -p "$q/$cur/lock.qml" ;;
+    # Carto fork: replace the lock client, live. The screen stays locked the
+    # whole time - ext-session-lock keeps a session locked when its client dies
+    # without unlocking - so this only ever hands back a FRESH password prompt.
+    # It is the way out of a lock that is drawn but wedged after resume, where
+    # `lock` sees the old process and bails.
+    relock)
+        pkill -f "$LOCKPAT" 2>/dev/null
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            pgrep -f "$LOCKPAT" >/dev/null || break
+            sleep 0.2
+        done
+        pkill -9 -f "$LOCKPAT" 2>/dev/null
+        exec qs -p "$q/$cur/lock.qml" ;;
+    *) sed -n '2,9s/^# //p' "$0"; exit 1 ;;
 esac

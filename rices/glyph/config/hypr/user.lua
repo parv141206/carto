@@ -10,6 +10,7 @@ local vars = require("variables")
 -- either rice) and keeps the iGPU pin from Carto's AGENTS.md section 2.
 vars.rice    = os.getenv("HOME") .. "/.local/bin/rice-glyph"
 vars.lockCmd = vars.rice .. " lock"
+vars.relockCmd = vars.rice .. " relock"
 
 -- Apps that actually exist here.
 vars.browser = "firefox"

@@ -315,10 +315,19 @@ Singleton {
     function idle() {
         idleDone = true;
         const s = store, dpms = a => `hyprctl dispatch 'hl.dsp.dpms({action = "${a}"})'`;
+        // Carto fork: on resume, swap the lock client for a brand new one instead
+        // of trusting the one that went through the suspend. A Qt client that
+        // came back from s2idle can be drawn but dead - the lockscreen is on
+        // screen, keyboard and pointer do nothing, and the only way out was a
+        // force-restart with every open window lost. Relocking costs nothing
+        // (the password has to be typed either way) and the screen never
+        // unlocks across the swap: ext-session-lock keeps a session locked when
+        // its client dies without unlocking. No lock up? relock just puts one up.
+        const relock = "~/.config/quickshell/rice/rice relock";
         const at = (min, on, back) => min ? `\nlistener {\n    timeout = ${min * 60}\n    on-timeout = ${on}${back ? `\n    on-resume = ${back}` : ""}\n}\n` : "";
         const conf = "# demonshot: written by Rules.idle() from rules.json, do not edit by hand\n"
             + "general {\n    lock_cmd = ~/.config/quickshell/rice/rice lock\n    inhibit_sleep = 3\n"
-            + `    before_sleep_cmd = loginctl lock-session\n    after_sleep_cmd = ${dpms("on")}\n}\n`
+            + `    before_sleep_cmd = loginctl lock-session\n    after_sleep_cmd = ${dpms("on")}; ${relock}\n}\n`
             + at(s.lockAfter, "loginctl lock-session") + at(s.dpmsAfter, dpms("off"), dpms("on"))
             + at(s.sleepAfter, hibernateOn ? "systemctl suspend-then-hibernate" : "systemctl suspend");
         Quickshell.execDetached(["sh", "-c", 'f="$1/hypridle.conf"; printf %s "$2" | cmp -s - "$f" && pgrep -x hypridle >/dev/null && exit; '

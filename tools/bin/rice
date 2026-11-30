@@ -7,6 +7,7 @@
 #   rice restart | kill  restart it (and reload Hyprland) / stop it
 #   rice switch <name>   stop the current one, reload Hyprland, start another
 #   rice lock            lock screen of the current rice, if it ships one
+#   rice relock          replace a wedged lock client with a fresh one
 #
 # Adapted from glyph-rice's switcher. Two changes that matter here:
 #
@@ -156,6 +157,11 @@ stop() {
     return 0
 }
 
+# Matches a running lock client whichever script started it: Carto execs
+# /usr/bin/quickshell, Glyph's own copy execs qs. Anchored on the binary so it
+# never matches a shell that merely mentions lock.qml.
+LOCKPAT='^(/usr/bin/)?(quickshell|qs) .*lock[.]qml'
+
 case "${1:-}" in
     "")   echo "$cur" ;;
     list) for f in "$q"/*/rice.json; do [ -e "$f" ] && basename "$(dirname "$f")"; done ;;
@@ -179,7 +185,24 @@ case "${1:-}" in
         exec "$QS" -p "$q/$2" -d ;;
     lock)
         [ -f "$q/$cur/lock.qml" ] || { echo "rice: $cur ships no lock screen" >&2; exit 1; }
-        pgrep -f "lock[.]qml" >/dev/null && exit 0
+        pgrep -f "$LOCKPAT" >/dev/null && exit 0
         exec "$QS" -p "$q/$cur/lock.qml" ;;
-    *) sed -n '3,11s/^# \{0,1\}//p' "$0"; exit 1 ;;
+    relock)
+        # Replace the lock client, live. The screen stays locked throughout:
+        # ext-session-lock keeps the session locked when its client dies
+        # without unlocking, so this can only ever hand back a FRESH password
+        # prompt - never a way past one.
+        #
+        # This is the way out of a lock that is on screen but wedged (a hung
+        # or dead client after resume): plain `lock` sees the old process and
+        # bails, so the restore keybind would do nothing.
+        [ -f "$q/$cur/lock.qml" ] || { echo "rice: $cur ships no lock screen" >&2; exit 1; }
+        pkill -f "$LOCKPAT" 2>/dev/null
+        for _ in 1 2 3 4 5 6 7 8 9 10; do
+            pgrep -f "$LOCKPAT" >/dev/null || break
+            sleep 0.2
+        done
+        pkill -9 -f "$LOCKPAT" 2>/dev/null
+        exec "$QS" -p "$q/$cur/lock.qml" ;;
+    *) sed -n '3,12s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
