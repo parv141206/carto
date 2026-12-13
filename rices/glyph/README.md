@@ -1,3 +1,7 @@
+> **Fork notice:** this is a fork of [glyph-rice](https://github.com/Nebelung-cloud/glyph-rice)
+> by [Nebelung-cloud](https://github.com/Nebelung-cloud). All credit for Glyph goes to its
+> original author; see [UPSTREAM.md](UPSTREAM.md) for the fork point and local changes.
+
 <div align="center">
 
 <img src="assets/title.svg" width="760" alt="Glyph: a Nothing OS rice for Hyprland + Quickshell">
