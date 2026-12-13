@@ -15,6 +15,9 @@ hl.on("hyprland.start", function()
     -- Bluetooth agent: без него BlueZ не спросит код сопряжения, и наушники вроде Ear (3) не спарятся из Quick
     hl.exec_cmd("blueman-applet")
 
+    -- Rewaita owns GTK colours (glyph gtk mode "rewaita"), follows light/dark
+    hl.exec_cmd("rewaita --background")
+
     -- Clipboard history
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")

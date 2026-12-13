@@ -259,6 +259,13 @@ class "GtkWidget" style "carto-adwaita-default"
     GTK3_DIR.mkdir(parents=True, exist_ok=True)
     GTK4_DIR.mkdir(parents=True, exist_ok=True)
 
+    # Rewaita owns the colours when its gtk.css imports rewaita.css: keep it.
+    def rewaita_owns(d):
+        try: return "rewaita.css" in (d / "gtk.css").read_text()
+        except OSError: return False
+    if rewaita_owns(GTK4_DIR): gtk4_css = (GTK4_DIR / "gtk.css").read_text()
+    if rewaita_owns(GTK3_DIR): gtk3_css = (GTK3_DIR / "gtk.css").read_text()
+
     # Write GTK 4 files
     with open(GTK4_DIR / "gtk.css", "w") as f:
         f.write(gtk4_css)

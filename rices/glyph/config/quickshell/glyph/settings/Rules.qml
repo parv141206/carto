@@ -123,7 +123,7 @@ Singleton {
             property int animCurve: 0             // index into Rules.curves
 
             // GTK 2/3/4 colour sync
-            property int gtkMode: 0               // 0 off · 1 mono+accent · 2 wallpaper · 3 palette
+            property int gtkMode: 0               // 0 off · 1 mono+accent · 2 wallpaper · 3 palette · 4 rewaita
 
             // Which axis gestures.lua was last told to use. Tracked here rather
             // than read back from the state file: FileView.text() comes back
@@ -563,7 +563,8 @@ Singleton {
         { name: "off",       what: "light/dark only, adw-gtk3 colours" },
         { name: "mono",      what: "greys + one accent" },
         { name: "wallpaper", what: "tones from the wallpaper" },
-        { name: "palette",   what: "the active palette" }
+        { name: "palette",   what: "the active palette" },
+        { name: "rewaita",   what: "Rewaita owns the colours; light/dark only" }
     ]
 
     function gtkColours() {
@@ -592,8 +593,12 @@ Singleton {
         gtk3ini.setText(ini);
         gtk4ini.setText(ini);
 
+        // rewaita: its gtk.css (@import rewaita.css) stays; it re-themes on the
+        // color-scheme switch below, so only the scheme is ours to set.
+        const rewaita = store.gtkMode === 4;
         let css = head;
-        if (store.gtkMode > 0) {
+        if (rewaita) {
+        } else if (store.gtkMode > 0) {
             const defs = [
                 ["theme_bg_color", k.bg], ["theme_base_color", k.base], ["theme_fg_color", k.fg],
                 ["theme_text_color", k.fg], ["theme_selected_bg_color", k.sel], ["theme_selected_fg_color", k.bg],
@@ -611,14 +616,13 @@ Singleton {
         } else {
             css += "/* colours: off - adw-gtk3 supplies them */\n";
         }
-        gtk3.setText(css);
-        gtk4.setText(css);
+        if (!rewaita) { gtk3.setText(css); gtk4.setText(css); }
 
         gtk2.setText("# glyph: written by Rules.gtk(), do not edit by hand\n"
             + "gtk-theme-name = \"" + themeName + "\"\n");
 
         // Qt, same 21-slot palette carto writes for qt5ct/qt6ct
-        if (store.gtkMode > 0) {
+        if (store.gtkMode > 0 && !rewaita) {
             const act = [k.fg, k.bg, k.fg, k.dim, k.mute, k.dim, k.fg, k.fg, k.fg, k.base, k.base, k.line,
                          k.sel, k.bg, k.sel, k.sel, k.bg, k.base, k.card, k.fg, k.mute].join(", ");
             const dis = [k.mute, k.bg, k.fg, k.dim, k.mute, k.dim, k.mute, k.fg, k.mute, k.base, k.base, k.line,

@@ -44,6 +44,7 @@ hl.on("hyprland.start", function()
     -- Carto even if Glyph was the last rice used.
     hl.exec_cmd("env RICE_FORCE=carto " .. home .. "/.local/bin/rice start")
     hl.exec_cmd("awww-daemon")
+    hl.exec_cmd("rewaita --background")   -- Rewaita owns GTK colours, follows light/dark
     -- Clipboard history
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
