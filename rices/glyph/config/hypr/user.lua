@@ -59,3 +59,8 @@ hl.bind("SUPER + L", hl.dsp.focus({ direction = "right" }))
 hl.bind("SUPER + SHIFT + H", hl.dsp.window.move({ direction = "left" }))
 hl.bind("SUPER + SHIFT + J", hl.dsp.window.move({ direction = "down" }))
 hl.bind("SUPER + SHIFT + K", hl.dsp.window.move({ direction = "up" }))
+
+-- Huion pen tablet: map the whole pad to the laptop screen only, so it isn't
+-- split across the Android extended display (TAB-1). Use "current" instead
+-- to follow whichever monitor is focused.
+hl.config({ input = { tablet = { output = "eDP-1" } } })
